@@ -159,7 +159,7 @@ flowchart TB
 | バックエンド | Python 3.13, FastAPI, Uvicorn, Pydantic |
 | 画像処理 | NumPy, OpenCV, Pillow, fontTools, Shapely |
 | 文字認識 | ONNX Runtime |
-| AI生成 (任意) | Google Gen AI SDK (Imagen 3) |
+| AI生成 (試作・任意) | Google Gen AI SDK (Imagen 3) |
 | フロントエンド | TypeScript, React 19, Vite, Vanilla CSS |
 | 解説サイト | Astro, GitHub Actions, GitHub Pages |
 | 先行研究リーダー | HTML, CSS, JavaScript, KaTeX |
@@ -181,7 +181,7 @@ ambigram-maker/
 │   │   ├── morphology_engine.py    - 論理積とモルフォロジー膨張
 │   │   ├── vector_engine.py        - ベクター合成
 │   │   ├── bitmap_engine.py        - ビットマップ最適化
-│   │   └── gemini_engine.py        - 画像生成AI (Imagen 3)
+│   │   └── gemini_engine.py        - 画像生成AI (Imagen 3、試作)
 │   │
 │   ├── search/
 │   │   ├── finder.py               - 正規表現探索とランキング
@@ -266,7 +266,7 @@ Python の依存パッケージは、初回起動時に uv が自動で入れま
 | `pnpm slides:serve` | ルート | 研究発表スライドを確認 (8080) |
 | `pnpm slides:build` | ルート | スライドを HTML・PDF・PPTX に書き出す |
 
-AI生成を使うときは、環境変数 `GEMINI_API_KEY` か画面の設定欄に API キーを入れます。
+AI生成 (試作) を使うときは、環境変数 `GEMINI_API_KEY` か画面の設定欄に API キーを入れます。
 
 ## 6. 生成手法
 
@@ -276,7 +276,7 @@ AI生成を使うときは、環境変数 `GEMINI_API_KEY` か画面の設定欄
 | 論理積 | `morphology_engine.py` | 正反の文字の重なり (論理積) を共通の核として取り出し、膨張と平滑化で線の太さと丸みを戻す |
 | ベクター合成 | `vector_engine.py` | fontTools で取り出した輪郭を重ねる。正位置だけの部分と回転だけの部分を色分けして表示できる |
 | ビットマップ | `bitmap_engine.py` | 正反の文字の重なりと差分のエネルギーを最適化する |
-| AI | `gemini_engine.py` | Google の画像生成モデル Imagen 3 で生成する (API キーが必要) |
+| AI (試作) | `gemini_engine.py` | Google の画像生成モデル Imagen 3 に、回転しても読める画像を文章で頼む (API キーが必要)。点対称になる保証はなく、漢字の単語にも対応していない。動作も未確認 |
 
 骨格平均化と論理積では、工程4で近接ストロークを吸引します。
 
