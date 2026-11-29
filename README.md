@@ -326,8 +326,6 @@ flowchart LR
   Noto Sans JP の可変フォント (`NotoSansJP-VF.ttf`) を引数に渡します。収録していない文字は、閲覧環境の書体で表示されます。
 - **サイトマップ**  
   `https://v76nl.github.io/ambigram-maker/sitemap.xml` に出力されます。
-- **載せないもの**  
-  未発表の評価スコアと、第三者論文の本文・図版は載せません。
 
 ## 9. 先行研究読解リーダー
 
