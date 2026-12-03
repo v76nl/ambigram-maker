@@ -218,6 +218,7 @@ ambigram-maker/
 │   └── public/fonts/               - サイトで使う文字だけに絞った本文の書体
 ├── scripts/
 │   ├── export_site_data.py         - 解説サイト用の画像と OGP 画像を書き出す
+│   ├── make_process_video.py       - 保存した作品の生成過程をアニメーションの MP4 にする
 │   └── subset_site_font.py         - 本文の書体を、サイトで使う文字だけに絞る
 │
 ├── research/
@@ -261,6 +262,7 @@ Python の依存パッケージは、初回起動時に uv が自動で入れま
 | `pnpm test` | `frontend/` | フロントエンドのテスト |
 | `pnpm --dir site dev` | ルート | 解説サイトを確認 (`http://127.0.0.1:4321/ambigram-maker/`) |
 | `uv run --project backend python scripts/export_site_data.py` | ルート | 解説サイトの画像を書き出す |
+| `uv run --project backend python scripts/make_process_video.py <単語> <出力.mp4>` | ルート | 保存した作品の生成過程を動画にする (ffmpeg が必要) |
 | `uv run --with fonttools --with brotli python scripts/subset_site_font.py <NotoSansJP-VF.ttf>` | ルート | 解説サイトの本文の書体を、使う文字だけに絞り直す (`--check` で足りない文字を確認) |
 | `python research/reader/serve.py` | ルート | 先行研究読解リーダーを起動 (8089) |
 | `pnpm slides:serve` | ルート | 研究発表スライドを確認 (8080) |
