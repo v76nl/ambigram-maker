@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from .base import BaseAmbigramGenerator, array_to_png_data_uri, make_bicolor_overlay
+from .base import BaseAmbigramGenerator, array_to_png_data_uri, make_bicolor_overlay, remove_specks
 from .font_manager import font_manager
 from .snap_warper import DEFAULT_WARP_METHOD, WARP_STEP_TEXT, normalize_warp_method, snap_warper
 
@@ -24,7 +24,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
     マルチフォント自動最適化 & 重心微小シフト補正に対応。
     """
     def __init__(self):
-        # スロット画像キャッシュ: (c1, c2, size, stroke_thickness, diff_blend, pre_bold, str(font_path), shift, brush_style, stroke_modulation, enable_snap, snap_strength, return_intermediates, warp_method) -> (result, intermediates)
+        # スロット画像キャッシュ: (c1, c2, size, stroke_thickness, diff_blend, pre_bold, str(font_path), shift, brush_style, stroke_modulation, enable_snap, snap_strength, return_intermediates, warp_method, centerline_threshold, speck_size) -> (result, intermediates)
         self._slot_cache: dict[tuple, Any] = {}
 
     def render_glyph_bitmap(self, char: str, size: int = 512, font_path: Optional[Path] = None) -> np.ndarray:
@@ -93,6 +93,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         return_intermediates: bool = False,
         warp_method: str = DEFAULT_WARP_METHOD,
         centerline_threshold: Optional[float] = None,
+        speck_size: float = 0.0,
     ) -> np.ndarray | tuple[np.ndarray, dict[str, np.ndarray]]:
         """
         1文字スロットにおける平均骨格線の抽出と単一ストローク再描画
@@ -108,12 +109,13 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         - return_intermediates: 中間ステップ画像（バイカラー、距離場、骨格線等）を辞書で返すか
         - centerline_threshold: 中心線を取り出す領域の閾値 (距離場の最大値に対する比率)。
           None なら同じ文字の組は CENTERLINE_THRESHOLD_SAME、違う文字の組は CENTERLINE_THRESHOLD_DIFF
+        - speck_size: 取り除く点の、中心線の長さの上限 (線幅に対する倍率)。0 なら取り除かない
         """
         cache_key = (
             c1, c2, size, stroke_thickness, diff_blend, pre_bold,
             str(font_path) if font_path else "", shift,
             brush_style, stroke_modulation, enable_snap, snap_strength, return_intermediates,
-            normalize_warp_method(warp_method), centerline_threshold,
+            normalize_warp_method(warp_method), centerline_threshold, speck_size,
         )
         if cache_key in self._slot_cache:
             cached_val = self._slot_cache[cache_key]
@@ -269,6 +271,13 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         if c1 == c2:
             result = cv2.bitwise_or(result, cv2.rotate(result, cv2.ROTATE_180))
 
+        # 7. 細線化で切れた中心線の断片が点として残るため、線幅に比べて短いものを取り除く
+        if speck_size > 0:
+            centerline = skeleton
+            if c1 == c2:
+                centerline = cv2.bitwise_or(skeleton, cv2.rotate(skeleton, cv2.ROTATE_180))
+            result = remove_specks(result, centerline, speck_size * stroke_thickness)
+
         if return_intermediates:
             step7_render = result.copy()
             intermediates = {
@@ -304,6 +313,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         snap_strength: float = 0.75,
         warp_method: str = DEFAULT_WARP_METHOD,
         centerline_threshold: Optional[float] = None,
+        speck_size: float = 0.0,
         cancel_event: Any = None,
         **params,
     ) -> dict[str, Any]:
@@ -384,6 +394,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
                 return_intermediates=True,
                 warp_method=warp_method,
                 centerline_threshold=centerline_threshold,
+                speck_size=speck_size,
             )
             slots[i] = slot_img
             slot_intermediates[i] = inter
@@ -474,7 +485,8 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
             {
                 "step": 7,
                 "title": "筆文字変調再描画",
-                "description": "共通部の線幅変調・端点筆圧減衰を適用し、毛筆楕円ブラシで滑らかな輪郭を形成",
+                "description": "共通部の線幅変調・端点筆圧減衰を適用し、毛筆楕円ブラシで滑らかな輪郭を形成"
+                + ("。線幅に比べて短い、孤立した点は除去" if speck_size > 0 else ""),
                 "image": array_to_png_data_uri(step7_img, color_mode="black_on_white", add_padding=True),
             },
         ]
@@ -496,6 +508,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
                 "snap_strength": snap_strength,
                 "warp_method": warp_method,
                 "centerline_threshold": centerline_threshold,
+                "speck_size": speck_size,
                 "selected_font_id": selected_fid,
                 "selected_font_name": selected_name,
                 "selected_style": selected_meta.get("style", "") if selected_meta else "",

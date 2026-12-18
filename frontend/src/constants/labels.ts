@@ -26,6 +26,10 @@ export const PARAM_LABELS = {
   strokeModulation: {
     title: "筆致の強弱",
   },
+  speckSize: {
+    title: "細かな点の除去",
+    hint: "▲増: 散らばった点を消したいとき / ▼減: 必要な点や短い線まで消えるとき (0で除去なし)",
+  },
 
   // 手法A / B 共通ストローク補正
   preBold: {

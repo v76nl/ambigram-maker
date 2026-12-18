@@ -12,6 +12,7 @@ export interface ParsedAmbigramConfig {
     preBold?: number;
     brushStyle?: "calligraphic" | "uniform";
     strokeModulation?: boolean;
+    speckSize?: number;
     enableSnap?: boolean;
     snapStrength?: number;
     warpMethod?: WarpMethod;
@@ -93,6 +94,10 @@ export function parseAmbigramConfig(data: any): ParsedAmbigramConfig {
   }
   if (rawParams.stroke_modulation !== undefined || rawParams.strokeModulation !== undefined) {
     params.strokeModulation = Boolean(rawParams.stroke_modulation ?? rawParams.strokeModulation);
+  }
+  const rawSpeck = rawParams.speck_size ?? rawParams.speckSize;
+  if (rawSpeck !== undefined) {
+    params.speckSize = Number(rawSpeck);
   }
   if (rawParams.enable_snap !== undefined || rawParams.enableSnap !== undefined) {
     params.enableSnap = Boolean(rawParams.enable_snap ?? rawParams.enableSnap);

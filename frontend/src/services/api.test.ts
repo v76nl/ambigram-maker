@@ -61,16 +61,17 @@ describe("Frontend API Service", () => {
     expect(body.font).toBe("zen_maru");
   });
 
-  it("generateAmbigram should send the warp method", async () => {
+  it("generateAmbigram should send the warp method and speck size", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
       ok: true,
       json: async () => ({ word: "長寿", results: {} }),
     } as Response);
 
-    await generateAmbigram({ word: "長寿", engine: "skeleton", warpMethod: "tps" });
+    await generateAmbigram({ word: "長寿", engine: "skeleton", warpMethod: "tps", speckSize: 0.8 });
 
     const body = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
     expect(body.warp_method).toBe("tps");
+    expect(body.speck_size).toBe(0.8);
   });
 
   it("evaluateWord should send word to /words/evaluate", async () => {

@@ -99,6 +99,33 @@ def array_to_png_data_uri(
     b64 = base64.b64encode(buffer.getvalue()).decode("utf-8")
     return f"data:image/png;base64,{b64}"
 
+def remove_specks(img: np.ndarray, centerline: np.ndarray, min_length: float) -> np.ndarray:
+    """
+    ほかの線とつながっていない点を取り除く (0: 背景, 非ゼロ: 文字)
+    - centerline: img を描くもとになった中心線
+    - min_length: 中心線の長さ (外接矩形の対角線, px) がこの値より短い連結成分を消す。0以下なら何もしない
+
+    ブラシの太さは場所によって変わり、1画素の断片でも大きな点になるため、面積ではなく中心線の長さで判定する。
+    文字がすべて消えないよう、面積が最も大きい連結成分は必ず残す
+    """
+    if min_length <= 0:
+        return img
+    count, labels, stats, _ = cv2.connectedComponentsWithStats((img > 0).astype(np.uint8), connectivity=8)
+    if count <= 1:
+        return img
+    ys, xs = np.nonzero(centerline)
+    ids = labels[ys, xs]
+    low = np.full((count, 2), np.inf)
+    high = np.full((count, 2), -np.inf)
+    points = np.stack([ys, xs], axis=1)
+    np.minimum.at(low, ids, points)
+    np.maximum.at(high, ids, points)
+    lengths = np.hypot(*np.maximum(high - low, 0).T)
+    areas = stats[:, cv2.CC_STAT_AREA]
+    keep = (lengths >= min_length) | (areas == areas[1:].max())
+    keep[0] = False
+    return np.where(keep[labels], img, 0).astype(img.dtype)
+
 class BaseAmbigramGenerator(ABC):
     @abstractmethod
     def generate(self, word: str, **params) -> dict[str, Any]:

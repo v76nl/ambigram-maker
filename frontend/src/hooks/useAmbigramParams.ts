@@ -12,6 +12,7 @@ export interface AmbigramParams {
   strokeThickness: number;
   brushStyle: "calligraphic" | "uniform";
   strokeModulation: boolean;
+  speckSize: number;
   // 共通 (手法A/B)
   diffBlend: number;
   preBold: number;
@@ -33,6 +34,8 @@ export function useAmbigramParams() {
   const [strokeThickness, setStrokeThickness] = useState<number>(15);
   const [brushStyle, setBrushStyle] = useState<"calligraphic" | "uniform">("calligraphic");
   const [strokeModulation, setStrokeModulation] = useState<boolean>(true);
+  // 新規の生成は点を取り除く。記録がない保存済み設定は、取り除かずに復元する
+  const [speckSize, setSpeckSize] = useState<number>(0.7);
   const [diffBlend, setDiffBlend] = useState<number>(0.35);
   const [preBold, setPreBold] = useState<number>(4);
   const [snapStrength, setSnapStrength] = useState<number>(0.75);
@@ -54,6 +57,7 @@ export function useAmbigramParams() {
     if (p.strokeThickness !== undefined) setStrokeThickness(p.strokeThickness);
     if (p.brushStyle) setBrushStyle(p.brushStyle);
     if (p.strokeModulation !== undefined) setStrokeModulation(p.strokeModulation);
+    setSpeckSize(p.speckSize ?? 0);
     if (p.diffBlend !== undefined) setDiffBlend(p.diffBlend);
     if (p.preBold !== undefined) setPreBold(p.preBold);
     if (p.snapStrength !== undefined) setSnapStrength(p.snapStrength);
@@ -72,6 +76,7 @@ export function useAmbigramParams() {
       strokeThickness,
       brushStyle,
       strokeModulation,
+      speckSize,
       diffBlend,
       preBold,
       snapStrength,
@@ -89,6 +94,7 @@ export function useAmbigramParams() {
       strokeThickness,
       brushStyle,
       strokeModulation,
+      speckSize,
       diffBlend,
       preBold,
       snapStrength,
@@ -109,6 +115,7 @@ export function useAmbigramParams() {
     setStrokeThickness,
     setBrushStyle,
     setStrokeModulation,
+    setSpeckSize,
     setDiffBlend,
     setPreBold,
     setSnapStrength,

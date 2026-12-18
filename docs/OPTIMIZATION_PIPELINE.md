@@ -142,7 +142,7 @@ flowchart TD
 | エンジン | 特徴 | 自動適用される最適パラメータ・先行研究モデル |
 | :--- | :--- | :--- |
 | **手法A: 論理積＋モルフォロジー (`morphology_engine.py`)** | 正反ピクセルの積（AND）を核とし、二重線・ゴーストを解消した丸みのある単一ストローク | - `dilation_size`: 11px（ストローク接続膨張）<br>- `diff_blend`: 0.35（固有差分の半透明ブレンド率）<br>- `enable_snap`: True（**近接ストローク吸引・局所非剛体スナップ / Issue #1, #2 解決**）<br>- `custom_offsets`: Step 4 で求めた最適 $(\Delta x, \Delta y)$ |
-| **手法B: スケルトン平均化 (`skeleton_engine.py`)** | 調和平均距離場から中心骨格を抽出し、筆文字または均一ブラシで一本化 | - `stroke_thickness`: 15px<br>- `diff_blend`: 0.35<br>- `brush_style`: `"calligraphic"`（**井上・高橋 §5 / 野村 2018 毛筆45°楕円ブラシ**）<br>- `stroke_modulation`: True（**共通核太線化・固有部細線化**）<br>- `enable_snap`: True（**近接ストローク吸引スナップ**）<br>- `custom_offsets`: Step 4 で求めた最適 $(\Delta x, \Delta y)$ |
+| **手法B: スケルトン平均化 (`skeleton_engine.py`)** | 調和平均距離場から中心骨格を抽出し、筆文字または均一ブラシで一本化 | - `stroke_thickness`: 15px<br>- `diff_blend`: 0.35<br>- `brush_style`: `"calligraphic"`（**井上・高橋 §5 / 野村 2018 毛筆45°楕円ブラシ**）<br>- `stroke_modulation`: True（**共通核太線化・固有部細線化**）<br>- `speck_size`: 0.7（中心線の長さが線幅の0.7倍に満たない孤立点を除去。制作画面の初期値で、APIで省略すると除去なし）<br>- `enable_snap`: True（**近接ストローク吸引スナップ**）<br>- `custom_offsets`: Step 4 で求めた最適 $(\Delta x, \Delta y)$ |
 | **原案: ベクター幾何合成 (`vector_engine.py`)** | FontTools による SVG アウトライン重ね合わせとパーツ色分け | - `blend_ratio`: 0.5<br>- `custom_offsets`: Step 4 で求めた最適 $(\Delta x, \Delta y)$ を幾何アライメントに完全反映 |
 
 ---

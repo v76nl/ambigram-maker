@@ -22,6 +22,7 @@ WORD = sys.argv[1]
 out_path = Path(sys.argv[2]).resolve()
 sys.path.insert(0, str(repo / "backend"))
 
+from generators.base import remove_specks  # noqa: E402
 from generators.font_manager import font_manager  # noqa: E402
 from generators.skeleton_engine import (  # noqa: E402
     CENTERLINE_THRESHOLD_DIFF,
@@ -50,6 +51,7 @@ STROKE = sp["stroke_thickness"]
 DIFF_BLEND = sp["diff_blend"]
 PRE_BOLD = sp["pre_bold"]
 SNAP = sp.get("snap_strength", 0.75) if sp.get("enable_snap", True) else 0.0
+SPECK_SIZE = sp.get("speck_size", 0.0)
 font_path = font_manager.get_font_path(FONT_ID)
 engine = SkeletonAmbigramEngine()
 N = len(WORD)
@@ -165,6 +167,11 @@ class Slot:
             res = np.maximum(res, self.skel)
         if self.c1 == self.c2:
             res = cv2.bitwise_or(res, cv2.rotate(res, cv2.ROTATE_180))
+        if t >= 1:
+            line = self.skel
+            if self.c1 == self.c2:
+                line = cv2.bitwise_or(line, cv2.rotate(line, cv2.ROTATE_180))
+            res = remove_specks(res, line, SPECK_SIZE * STROKE)
         return res
 
 
@@ -479,6 +486,7 @@ res = engine.generate(
     WORD, font_id=FONT_ID, custom_offsets=[list(o) for o in OFFSETS], stroke_thickness=STROKE,
     diff_blend=DIFF_BLEND, pre_bold=PRE_BOLD, brush_style=sp["brush_style"],
     stroke_modulation=sp["stroke_modulation"], snap_strength=SNAP, warp_method="tps", centerline_threshold=None,
+    speck_size=SPECK_SIZE,
 )
 eng = np.array(Image.open(io.BytesIO(base64.b64decode(res["data"].split(",", 1)[1]))).convert("L")) < 128
 mine = final_row[:, :, 0] < 128

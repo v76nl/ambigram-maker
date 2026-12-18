@@ -95,6 +95,7 @@ def saved_params(word: str) -> dict:
         "brush_style": p["brush_style"],
         "stroke_modulation": p["stroke_modulation"],
         "snap_strength": p.get("snap_strength", 0.75),
+        "speck_size": p.get("speck_size", 0.0),
     }
 
 
@@ -112,7 +113,7 @@ def pipeline_layers(word: str) -> dict[str, np.ndarray]:
             pre_bold=params["pre_bold"], font_path=font_path, shift=params["offsets"][i],
             brush_style=params["brush_style"], stroke_modulation=params["stroke_modulation"],
             enable_snap=True, snap_strength=params["snap_strength"],
-            return_intermediates=True, warp_method="tps",
+            return_intermediates=True, warp_method="tps", speck_size=params["speck_size"],
         )
         slots[i] = inter
         if i != n - 1 - i:
