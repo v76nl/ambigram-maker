@@ -22,6 +22,12 @@ describe("parseAmbigramConfig", () => {
     expect(config.parameters.warpMethod).toBeUndefined();
   });
 
+  it("reads the speck size, including zero", () => {
+    expect(parseAmbigramConfig(exported({ speck_size: 0.8 })).parameters.speckSize).toBe(0.8);
+    expect(parseAmbigramConfig(exported({ speck_size: 0 })).parameters.speckSize).toBe(0);
+    expect(parseAmbigramConfig(exported({})).parameters.speckSize).toBeUndefined();
+  });
+
   it("ignores unknown warp methods", () => {
     const config = parseAmbigramConfig(exported({ warp_method: "unknown" }));
     expect(config.parameters.warpMethod).toBeUndefined();

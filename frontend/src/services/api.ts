@@ -86,6 +86,7 @@ export interface GenerateParams {
   strokeThickness?: number;
   brushStyle?: "calligraphic" | "uniform";
   strokeModulation?: boolean;
+  speckSize?: number; // 取り除く点の、中心線の長さの上限 (線幅に対する倍率)
   enableSnap?: boolean;
   snapStrength?: number;
   warpMethod?: WarpMethod;
@@ -294,6 +295,7 @@ export async function generateAmbigram(
       stroke_thickness: params.strokeThickness,
       brush_style: params.brushStyle,
       stroke_modulation: params.strokeModulation,
+      speck_size: params.speckSize,
       enable_snap: params.enableSnap,
       snap_strength: params.snapStrength,
       warp_method: params.warpMethod,

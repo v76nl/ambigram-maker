@@ -8,7 +8,7 @@ import numpy as np
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 # コンソールロギング設定 (時刻・プレフィックス付き)
 logging.basicConfig(
@@ -82,6 +82,8 @@ class GenerateRequest(BaseModel):
     stroke_thickness: Optional[int] = 15
     brush_style: Optional[str] = "calligraphic"  # "calligraphic" (毛筆楕円ブラシ) または "uniform" (均一円形)
     stroke_modulation: Optional[bool] = True  # 井上・高橋(2020)§5に基づくストローク太さ変調
+    # 取り除く点の、中心線の長さの上限 (線幅に対する倍率)。未指定は互換性のため 0 (取り除かない)
+    speck_size: Optional[float] = Field(default=None, ge=0.0, le=5.0)
     # 手法A/B 共通パラメータ
     diff_blend: Optional[float] = 0.35
     pre_bold: Optional[int] = 4  # 事前太らせ量 (近接縦棒の結合力強化)
@@ -419,6 +421,7 @@ def generate_ambigram(req: GenerateRequest):
             font_id=font_id,
             brush_style=req.brush_style or "calligraphic",
             stroke_modulation=req.stroke_modulation if req.stroke_modulation is not None else True,
+            speck_size=req.speck_size or 0.0,
             custom_offsets=req.custom_offsets,
             cancel_event=cancel_event,
         )

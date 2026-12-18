@@ -30,3 +30,22 @@ describe("useAmbigramParams warp method", () => {
     expect(result.current.params.warpMethod).toBe("tps");
   });
 });
+
+describe("useAmbigramParams speck size", () => {
+  it("removes specks from new work", () => {
+    const { result } = renderHook(() => useAmbigramParams());
+    expect(result.current.params.speckSize).toBe(0.7);
+  });
+
+  it("keeps specks in old configs saved without a speck size", () => {
+    const { result } = renderHook(() => useAmbigramParams());
+    act(() => result.current.applyImportedConfig(config({})));
+    expect(result.current.params.speckSize).toBe(0);
+  });
+
+  it("restores the saved speck size", () => {
+    const { result } = renderHook(() => useAmbigramParams());
+    act(() => result.current.applyImportedConfig(config({ speckSize: 1.2 })));
+    expect(result.current.params.speckSize).toBe(1.2);
+  });
+});

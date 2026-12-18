@@ -18,6 +18,7 @@ interface ExportBarProps {
   preBold?: number;
   brushStyle?: "calligraphic" | "uniform";
   strokeModulation?: boolean;
+  speckSize?: number;
   enableSnap?: boolean;
   snapStrength?: number;
   warpMethod?: WarpMethod;
@@ -44,6 +45,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
   preBold = 4,
   brushStyle = "calligraphic",
   strokeModulation = true,
+  speckSize = 0,
   enableSnap = true,
   snapStrength = 0.75,
   warpMethod = "tps",
@@ -164,6 +166,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
       engineParams.pre_bold = preBold;
       engineParams.brush_style = brushStyle;
       engineParams.stroke_modulation = strokeModulation;
+      engineParams.speck_size = speckSize;
       engineParams.enable_snap = enableSnap;
       engineParams.snap_strength = snapStrength;
       engineParams.warp_method = warpMethod;

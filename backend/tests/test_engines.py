@@ -56,3 +56,42 @@ def test_skeleton_centerline_threshold():
 
     assert np.array_equal(default, explicit)
     assert np.count_nonzero(high) < np.count_nonzero(default)
+
+
+def test_remove_specks_judges_by_centerline_length():
+    """太くても中心線が短い点は消し、細くても長い線は残す。すべて短いときは最大の成分を残す"""
+    import numpy as np
+    from generators.base import remove_specks
+
+    img = np.zeros((100, 100), dtype=np.uint8)
+    line = np.zeros_like(img)
+    img[10:13, 10:90] = 255
+    line[11, 10:90] = 255
+    img[50:64, 50:64] = 255
+    line[57, 57] = 255
+
+    cleaned = remove_specks(img, line, 10)
+    assert np.count_nonzero(cleaned[:20]) == 240
+    assert np.count_nonzero(cleaned[20:]) == 0
+    assert np.array_equal(remove_specks(img, line, 0), img)
+    assert np.count_nonzero(remove_specks(img, line, 1000)) == 240
+
+
+def test_skeleton_speck_removal():
+    """点の除去は既定で無効。有効にすると点が減り、180度回転対称は保たれる"""
+    import cv2
+    import numpy as np
+
+    engine = SkeletonAmbigramEngine()
+
+    def components(img):
+        return cv2.connectedComponents((img > 0).astype(np.uint8), connectivity=8)[0] - 1
+
+    default = engine.generate_slot("長", "寿")
+    cleaned = engine.generate_slot("長", "寿", speck_size=0.7)
+    assert np.array_equal(default, engine.generate_slot("長", "寿", speck_size=0.0))
+    assert components(cleaned) < components(default)
+    assert not np.any((cleaned > 0) & (default == 0))
+
+    same = engine.generate_slot("曜", "曜", speck_size=0.7)
+    assert np.array_equal(same, cv2.rotate(same, cv2.ROTATE_180))

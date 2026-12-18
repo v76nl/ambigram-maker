@@ -28,6 +28,8 @@ interface EngineCompareProps {
   onBrushStyleChange?: (val: "calligraphic" | "uniform") => void;
   strokeModulation?: boolean;
   onStrokeModulationChange?: (val: boolean) => void;
+  speckSize?: number;
+  onSpeckSizeChange?: (val: number) => void;
   enableSnap?: boolean;
   onEnableSnapChange?: (val: boolean) => void;
   snapStrength?: number;
@@ -65,6 +67,8 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
   onBrushStyleChange,
   strokeModulation = true,
   onStrokeModulationChange,
+  speckSize = 0,
+  onSpeckSizeChange,
   enableSnap: _enableSnap = true,
   onEnableSnapChange,
   snapStrength = 0.75,
@@ -321,6 +325,28 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
                       />
                       <span>{PARAM_LABELS.strokeModulation.title}</span>
                     </label>
+                  )}
+
+                  {onSpeckSizeChange && (
+                    <div className="swiss-slider-group">
+                      <div className="swiss-slider-header">
+                        <span>{PARAM_LABELS.speckSize.title}</span>
+                        <span className="swiss-slider-val">
+                          {speckSize > 0 ? `線幅の${speckSize.toFixed(1)}倍未満` : "なし"}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        className="swiss-slider"
+                        aria-label={PARAM_LABELS.speckSize.title}
+                        min="0"
+                        max="2"
+                        step="0.1"
+                        value={speckSize}
+                        onChange={(e) => onSpeckSizeChange(parseFloat(e.target.value))}
+                      />
+                      <span className="swiss-slider-hint">{PARAM_LABELS.speckSize.hint}</span>
+                    </div>
                   )}
 
                   {renderCommonStrokeControls()}
