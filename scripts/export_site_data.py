@@ -69,6 +69,7 @@ def load_parameters(word: str) -> dict[str, Any]:
         "snap_strength": params.get("snap_strength", 0.75) if params.get("enable_snap", True) else 0.0,
         "warp_method": WARP_METHOD,
         "centerline_threshold": None,
+        "speck_size": params.get("speck_size", 0.0),
     }
 
 
@@ -138,6 +139,7 @@ def generate_final(engine: SkeletonAmbigramEngine, word: str, params: dict[str, 
         snap_strength=params["snap_strength"],
         warp_method=params["warp_method"],
         centerline_threshold=params["centerline_threshold"],
+        speck_size=params["speck_size"],
     )
     encoded = result["data"].split(",", 1)[1]
     image = Image.open(io.BytesIO(base64.b64decode(encoded))).convert("RGB")
@@ -166,6 +168,7 @@ def generate_steps(engine: SkeletonAmbigramEngine, word: str, params: dict[str, 
             return_intermediates=True,
             warp_method=params["warp_method"],
             centerline_threshold=params["centerline_threshold"],
+            speck_size=params["speck_size"],
         )
         slots[i] = intermediates
         if i != n - 1 - i:
@@ -219,6 +222,7 @@ def generate_raw_field(engine: SkeletonAmbigramEngine, word: str, params: dict[s
             enable_snap=params["snap_strength"] > 0.0, snap_strength=params["snap_strength"],
             return_intermediates=True, warp_method=params["warp_method"],
             centerline_threshold=params["centerline_threshold"],
+            speck_size=params["speck_size"],
         )
         fields[i] = intermediates["step5"]
         if i != n - 1 - i:
