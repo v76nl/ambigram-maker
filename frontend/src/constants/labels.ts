@@ -26,6 +26,13 @@ export const PARAM_LABELS = {
   strokeModulation: {
     title: "筆致の強弱",
   },
+  thinningMethod: {
+    title: "細線化の方式",
+    zhang_suen: "Zhang-Suen",
+    morphological: "従来",
+    zhang_suenHint: "線のつながりを保って細くします。線の先の枝分かれや切れ目が少なくなります",
+    morphologicalHint: "交差部に切れ目が入り、かすれた筆のようになります。以前の作品と同じ結果になります",
+  },
   speckSize: {
     title: "細かな点の除去",
     hint: "▲増: 散らばった点を消したいとき / ▼減: 必要な点や短い線まで消えるとき (0で除去なし)",

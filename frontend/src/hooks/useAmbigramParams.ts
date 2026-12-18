@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo } from "react";
 import type { ParsedAmbigramConfig } from "../utils/configParser";
-import type { WarpMethod } from "../services/api";
+import type { ThinningMethod, WarpMethod } from "../services/api";
 
 export interface AmbigramParams {
   // ベクター
@@ -13,6 +13,7 @@ export interface AmbigramParams {
   brushStyle: "calligraphic" | "uniform";
   strokeModulation: boolean;
   speckSize: number;
+  thinningMethod: ThinningMethod;
   // 共通 (手法A/B)
   diffBlend: number;
   preBold: number;
@@ -27,6 +28,13 @@ export interface AmbigramParams {
   stylePrompt: string;
 }
 
+// 細線化の方式ごとの、点の除去の初期値。
+// Zhang-Suen では断片がほとんど出ず、短い線の両端も削られて文字の点まで消えやすいため、除去しない
+export const DEFAULT_SPECK_SIZE: Record<ThinningMethod, number> = {
+  zhang_suen: 0,
+  morphological: 0.7,
+};
+
 export function useAmbigramParams() {
   const [blendRatio, setBlendRatio] = useState<number>(0.5);
   const [highlightMode, setHighlightMode] = useState<boolean>(false);
@@ -34,8 +42,10 @@ export function useAmbigramParams() {
   const [strokeThickness, setStrokeThickness] = useState<number>(15);
   const [brushStyle, setBrushStyle] = useState<"calligraphic" | "uniform">("calligraphic");
   const [strokeModulation, setStrokeModulation] = useState<boolean>(true);
-  // 新規の生成は点を取り除く。記録がない保存済み設定は、取り除かずに復元する
-  const [speckSize, setSpeckSize] = useState<number>(0.7);
+  // 記録がない保存済み設定は、点を取り除かずに復元する
+  const [speckSize, setSpeckSize] = useState<number>(DEFAULT_SPECK_SIZE.zhang_suen);
+  // 新規の生成は Zhang-Suen。方式の記録がない保存済み設定は従来方式で復元する
+  const [thinningMethod, setThinningMethod] = useState<ThinningMethod>("zhang_suen");
   const [diffBlend, setDiffBlend] = useState<number>(0.35);
   const [preBold, setPreBold] = useState<number>(4);
   const [snapStrength, setSnapStrength] = useState<number>(0.75);
@@ -49,6 +59,15 @@ export function useAmbigramParams() {
     "minimalist black calligraphy on pure white background, sharp vector aesthetic"
   );
 
+  // 方式を切り替えたら点の除去も新しい方式の初期値にする。手動で調整した値は変えない
+  const changeThinningMethod = useCallback(
+    (method: ThinningMethod) => {
+      setThinningMethod(method);
+      setSpeckSize((current) => (current === DEFAULT_SPECK_SIZE[thinningMethod] ? DEFAULT_SPECK_SIZE[method] : current));
+    },
+    [thinningMethod]
+  );
+
   const applyImportedConfig = useCallback((config: ParsedAmbigramConfig) => {
     const p = config.parameters;
     if (p.blendRatio !== undefined) setBlendRatio(p.blendRatio);
@@ -58,6 +77,7 @@ export function useAmbigramParams() {
     if (p.brushStyle) setBrushStyle(p.brushStyle);
     if (p.strokeModulation !== undefined) setStrokeModulation(p.strokeModulation);
     setSpeckSize(p.speckSize ?? 0);
+    setThinningMethod(p.thinningMethod ?? "morphological");
     if (p.diffBlend !== undefined) setDiffBlend(p.diffBlend);
     if (p.preBold !== undefined) setPreBold(p.preBold);
     if (p.snapStrength !== undefined) setSnapStrength(p.snapStrength);
@@ -77,6 +97,7 @@ export function useAmbigramParams() {
       brushStyle,
       strokeModulation,
       speckSize,
+      thinningMethod,
       diffBlend,
       preBold,
       snapStrength,
@@ -95,6 +116,7 @@ export function useAmbigramParams() {
       brushStyle,
       strokeModulation,
       speckSize,
+      thinningMethod,
       diffBlend,
       preBold,
       snapStrength,
@@ -116,6 +138,7 @@ export function useAmbigramParams() {
     setBrushStyle,
     setStrokeModulation,
     setSpeckSize,
+    setThinningMethod: changeThinningMethod,
     setDiffBlend,
     setPreBold,
     setSnapStrength,

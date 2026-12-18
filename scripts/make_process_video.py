@@ -30,6 +30,7 @@ from generators.skeleton_engine import (  # noqa: E402
     SkeletonAmbigramEngine,
 )
 from generators.snap_warper import snap_warper  # noqa: E402
+from generators.thinning import extract_centerline, normalize_thinning_method  # noqa: E402
 
 W, H, FPS = 1920, 1080, 30
 BG = (250, 250, 249)
@@ -52,6 +53,7 @@ DIFF_BLEND = sp["diff_blend"]
 PRE_BOLD = sp["pre_bold"]
 SNAP = sp.get("snap_strength", 0.75) if sp.get("enable_snap", True) else 0.0
 SPECK_SIZE = sp.get("speck_size", 0.0)
+THINNING_METHOD = normalize_thinning_method(sp.get("thinning_method"))
 font_path = font_manager.get_font_path(FONT_ID)
 engine = SkeletonAmbigramEngine()
 N = len(WORD)
@@ -104,18 +106,7 @@ class Slot:
         _, self.region = cv2.threshold(self.field, int(255 * ratio), 255, cv2.THRESH_BINARY)
         # 細線化の途中経過 (削られていく領域と、たまっていく中心線)
         self.thin_steps = []
-        skel = np.zeros_like(self.region)
-        el = cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3))
-        temp = self.region.copy()
-        self.thin_steps.append((temp.copy(), skel.copy()))
-        while True:
-            eroded = cv2.erode(temp, el)
-            opened = cv2.morphologyEx(eroded, cv2.MORPH_OPEN, el)
-            skel = cv2.bitwise_or(skel, cv2.subtract(eroded, opened))
-            temp = eroded
-            self.thin_steps.append((temp.copy(), skel.copy()))
-            if cv2.countNonZero(temp) == 0:
-                break
+        skel = extract_centerline(self.region, THINNING_METHOD, history=self.thin_steps)
         self.skel = skel
         common = cv2.bitwise_and(self.a1, self.b1)
         dc = cv2.distanceTransform(common, cv2.DIST_L2, 5)
@@ -486,7 +477,7 @@ res = engine.generate(
     WORD, font_id=FONT_ID, custom_offsets=[list(o) for o in OFFSETS], stroke_thickness=STROKE,
     diff_blend=DIFF_BLEND, pre_bold=PRE_BOLD, brush_style=sp["brush_style"],
     stroke_modulation=sp["stroke_modulation"], snap_strength=SNAP, warp_method="tps", centerline_threshold=None,
-    speck_size=SPECK_SIZE,
+    speck_size=SPECK_SIZE, thinning_method=THINNING_METHOD,
 )
 eng = np.array(Image.open(io.BytesIO(base64.b64decode(res["data"].split(",", 1)[1]))).convert("L")) < 128
 mine = final_row[:, :, 0] < 128

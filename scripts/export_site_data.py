@@ -70,6 +70,7 @@ def load_parameters(word: str) -> dict[str, Any]:
         "warp_method": WARP_METHOD,
         "centerline_threshold": None,
         "speck_size": params.get("speck_size", 0.0),
+        "thinning_method": params.get("thinning_method"),
     }
 
 
@@ -140,6 +141,7 @@ def generate_final(engine: SkeletonAmbigramEngine, word: str, params: dict[str, 
         warp_method=params["warp_method"],
         centerline_threshold=params["centerline_threshold"],
         speck_size=params["speck_size"],
+        thinning_method=params["thinning_method"],
     )
     encoded = result["data"].split(",", 1)[1]
     image = Image.open(io.BytesIO(base64.b64decode(encoded))).convert("RGB")
@@ -169,6 +171,7 @@ def generate_steps(engine: SkeletonAmbigramEngine, word: str, params: dict[str, 
             warp_method=params["warp_method"],
             centerline_threshold=params["centerline_threshold"],
             speck_size=params["speck_size"],
+            thinning_method=params["thinning_method"],
         )
         slots[i] = intermediates
         if i != n - 1 - i:
@@ -223,6 +226,7 @@ def generate_raw_field(engine: SkeletonAmbigramEngine, word: str, params: dict[s
             return_intermediates=True, warp_method=params["warp_method"],
             centerline_threshold=params["centerline_threshold"],
             speck_size=params["speck_size"],
+            thinning_method=params["thinning_method"],
         )
         fields[i] = intermediates["step5"]
         if i != n - 1 - i:

@@ -1,6 +1,6 @@
 import React, { useState, useRef } from "react";
 import { Download, FileCode, FileImage, FileJson, CheckSquare, Square, Info, Upload } from "lucide-react";
-import type { WordItem, EngineResult, ReadabilityResponse, WarpMethod } from "../services/api";
+import type { WordItem, EngineResult, ReadabilityResponse, ThinningMethod, WarpMethod } from "../services/api";
 
 interface ExportBarProps {
   wordItem: WordItem | null;
@@ -19,6 +19,7 @@ interface ExportBarProps {
   brushStyle?: "calligraphic" | "uniform";
   strokeModulation?: boolean;
   speckSize?: number;
+  thinningMethod?: ThinningMethod;
   enableSnap?: boolean;
   snapStrength?: number;
   warpMethod?: WarpMethod;
@@ -46,6 +47,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
   brushStyle = "calligraphic",
   strokeModulation = true,
   speckSize = 0,
+  thinningMethod = "zhang_suen",
   enableSnap = true,
   snapStrength = 0.75,
   warpMethod = "tps",
@@ -167,6 +169,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
       engineParams.brush_style = brushStyle;
       engineParams.stroke_modulation = strokeModulation;
       engineParams.speck_size = speckSize;
+      engineParams.thinning_method = thinningMethod;
       engineParams.enable_snap = enableSnap;
       engineParams.snap_strength = snapStrength;
       engineParams.warp_method = warpMethod;

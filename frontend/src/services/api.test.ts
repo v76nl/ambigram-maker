@@ -67,11 +67,12 @@ describe("Frontend API Service", () => {
       json: async () => ({ word: "長寿", results: {} }),
     } as Response);
 
-    await generateAmbigram({ word: "長寿", engine: "skeleton", warpMethod: "tps", speckSize: 0.8 });
+    await generateAmbigram({ word: "長寿", engine: "skeleton", warpMethod: "tps", speckSize: 0.8, thinningMethod: "zhang_suen" });
 
     const body = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
     expect(body.warp_method).toBe("tps");
     expect(body.speck_size).toBe(0.8);
+    expect(body.thinning_method).toBe("zhang_suen");
   });
 
   it("evaluateWord should send word to /words/evaluate", async () => {

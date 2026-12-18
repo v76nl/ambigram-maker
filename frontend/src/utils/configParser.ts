@@ -1,4 +1,4 @@
-import type { WarpMethod } from "../services/api";
+import type { ThinningMethod, WarpMethod } from "../services/api";
 
 export interface ParsedAmbigramConfig {
   word: string;
@@ -16,6 +16,7 @@ export interface ParsedAmbigramConfig {
     enableSnap?: boolean;
     snapStrength?: number;
     warpMethod?: WarpMethod;
+    thinningMethod?: ThinningMethod;
     blendRatio?: number;
     highlightMode?: boolean;
     blendWeight?: number;
@@ -108,6 +109,10 @@ export function parseAmbigramConfig(data: any): ParsedAmbigramConfig {
   const rawWarp = rawParams.warp_method ?? rawParams.warpMethod;
   if (rawWarp === "gaussian" || rawWarp === "tps") {
     params.warpMethod = rawWarp;
+  }
+  const rawThinning = rawParams.thinning_method ?? rawParams.thinningMethod;
+  if (rawThinning === "morphological" || rawThinning === "zhang_suen") {
+    params.thinningMethod = rawThinning;
   }
   if (rawParams.blend_ratio !== undefined || rawParams.blendRatio !== undefined) {
     params.blendRatio = Number(rawParams.blend_ratio ?? rawParams.blendRatio);

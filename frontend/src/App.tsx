@@ -81,6 +81,7 @@ export const App: React.FC = () => {
     setBrushStyle,
     setStrokeModulation,
     setSpeckSize,
+    setThinningMethod,
     setDiffBlend,
     setPreBold,
     setSnapStrength,
@@ -133,6 +134,7 @@ export const App: React.FC = () => {
           brushStyle: p.brushStyle,
           strokeModulation: p.strokeModulation,
           speckSize: p.speckSize,
+          thinningMethod: p.thinningMethod,
           diffBlend: p.diffBlend,
           preBold: p.preBold,
           snapStrength: p.snapStrength,
@@ -185,6 +187,7 @@ export const App: React.FC = () => {
             brushStyle: params.brushStyle,
             strokeModulation: params.strokeModulation,
             speckSize: params.speckSize,
+            thinningMethod: params.thinningMethod,
             enableSnap: params.snapStrength > 0,
             snapStrength: params.snapStrength,
             warpMethod: params.warpMethod,
@@ -660,8 +663,10 @@ export const App: React.FC = () => {
             onBrushStyleChange={setBrushStyle}
             strokeModulation={params.strokeModulation}
             speckSize={params.speckSize}
+            thinningMethod={params.thinningMethod}
             onStrokeModulationChange={setStrokeModulation}
             onSpeckSizeChange={setSpeckSize}
+            onThinningMethodChange={setThinningMethod}
             enableSnap={params.snapStrength > 0}
             onEnableSnapChange={(val) => setSnapStrength(val ? 0.75 : 0.0)}
             snapStrength={params.snapStrength}
@@ -697,6 +702,7 @@ export const App: React.FC = () => {
             brushStyle={params.brushStyle}
             strokeModulation={params.strokeModulation}
             speckSize={params.speckSize}
+            thinningMethod={params.thinningMethod}
             enableSnap={params.snapStrength > 0}
             snapStrength={params.snapStrength}
             warpMethod={params.warpMethod}
