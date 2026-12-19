@@ -1,5 +1,7 @@
-import threading
 import logging
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 logger = logging.getLogger("ambigram")
 
@@ -13,6 +15,27 @@ class GenerationManager:
         self._gen_cancel_event: threading.Event | None = None
         self._readability_cancel_event: threading.Event | None = None
         self._comparison_cancel_event: threading.Event | None = None
+        self._active = 0
+        self._idle = threading.Event()
+        self._idle.set()
+
+    @contextmanager
+    def generating(self) -> Iterator[None]:
+        """画像の生成中であることを示す。この間、単語の探索は wait_until_idle で待つ"""
+        with self._lock:
+            self._active += 1
+            self._idle.clear()
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._active -= 1
+                if self._active == 0:
+                    self._idle.set()
+
+    def wait_until_idle(self, timeout: float = 10.0) -> None:
+        """画像の生成が終わるまで待つ。生成が続いても止まりきらないよう、待つ時間に上限を設ける"""
+        self._idle.wait(timeout)
 
     def start_generation(self) -> threading.Event:
         """新しい生成処理を開始し、既存の進行中処理へ中断シグナルを発行"""

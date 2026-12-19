@@ -5,7 +5,7 @@ import threading
 import time
 from typing import Any, Optional
 import numpy as np
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -259,6 +259,7 @@ def stream_words(
                 include_katakana=include_katakana,
                 include_hiragana=include_hiragana,
                 include_phrase=include_phrase,
+                before_scoring=gen_manager.wait_until_idle,
             ):
                 count += 1
                 yield f"data: {json.dumps(word_item, ensure_ascii=False)}\n\n"
@@ -373,7 +374,12 @@ def _generate_skeleton(
     )
 
 
-@app.post("/api/compare-thinning")
+def _mark_generating():
+    with gen_manager.generating():
+        yield
+
+
+@app.post("/api/compare-thinning", dependencies=[Depends(_mark_generating)])
 def compare_thinning(req: CompareThinningRequest):
     """細線化の方式だけを変えた骨格平均化の完成品を、まとめて生成する"""
     if not req.word:
@@ -400,7 +406,7 @@ def compare_thinning(req: CompareThinningRequest):
     return {"word": req.word, "cancelled": False, "items": items}
 
 
-@app.post("/api/generate")
+@app.post("/api/generate", dependencies=[Depends(_mark_generating)])
 def generate_ambigram(req: GenerateRequest):
     """指定した単語のアンビグラムを本来の表記（漢字・カタカナ・ひらがな）で生成"""
     if not req.word:
