@@ -62,3 +62,23 @@ def test_similarity_components_blend_to_score():
     assert all(0.0 <= v <= 1.0 for v in components.values())
     assert abs(blend_similarity(components) - score) < 1e-9
     assert abs(sum(SIMILARITY_WEIGHTS.values()) - 1.0) < 1e-9
+
+
+def test_custom_offsets_do_not_change_auto_evaluation():
+    """手動シフトを付けて自動フォントで生成しても、その単語の自動評価が書き換わらない"""
+    from generators.font_manager import font_manager
+    from generators.skeleton_engine import SkeletonAmbigramEngine
+
+    before = font_manager.evaluate_word_fonts("長寿")
+    SkeletonAmbigramEngine().generate("長寿", font_id="auto", custom_offsets=[(9, -9)])
+    assert font_manager.evaluate_word_fonts("長寿") == before
+
+
+def test_custom_offsets_with_auto_font_use_best_font():
+    """自動フォントの手動シフトは、選ばれたフォントで採点する"""
+    from generators.font_manager import font_manager
+
+    best = font_manager.evaluate_word_fonts("日曜日")
+    res = font_manager.evaluate_word_with_custom_offsets("日曜日", "auto", [(0, 0), (0, 0)])
+    assert best["best_font_id"] != "zen_maru"
+    assert res["font_id"] == best["best_font_id"]
