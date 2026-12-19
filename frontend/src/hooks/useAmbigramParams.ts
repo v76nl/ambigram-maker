@@ -39,6 +39,11 @@ export const DEFAULT_SPECK_SIZE: Record<ThinningMethod, number> = {
 
 export const DEFAULT_STROKE_GAP = 1.5;
 
+/** 細線化の方式を切り替えたあとの、点の除去の値。初期値のままなら新しい方式の初期値にし、手動で調整した値は変えない */
+export function speckSizeAfterSwitch(current: number, from: ThinningMethod, to: ThinningMethod): number {
+  return current === DEFAULT_SPECK_SIZE[from] ? DEFAULT_SPECK_SIZE[to] : current;
+}
+
 export function useAmbigramParams() {
   const [blendRatio, setBlendRatio] = useState<number>(0.5);
   const [highlightMode, setHighlightMode] = useState<boolean>(false);
@@ -64,11 +69,10 @@ export function useAmbigramParams() {
     "minimalist black calligraphy on pure white background, sharp vector aesthetic"
   );
 
-  // 方式を切り替えたら点の除去も新しい方式の初期値にする。手動で調整した値は変えない
   const changeThinningMethod = useCallback(
     (method: ThinningMethod) => {
       setThinningMethod(method);
-      setSpeckSize((current) => (current === DEFAULT_SPECK_SIZE[thinningMethod] ? DEFAULT_SPECK_SIZE[method] : current));
+      setSpeckSize((current) => speckSizeAfterSwitch(current, thinningMethod, method));
     },
     [thinningMethod]
   );

@@ -19,6 +19,8 @@ interface AmbigramViewerProps {
   onToggleHighlightMode?: () => void;
   readabilityData?: ReadabilityResponse | null;
   isReadabilityLoading?: boolean;
+  /** 完成品のすぐ下に置く欄 */
+  belowCanvas?: React.ReactNode;
   isGenerating?: boolean;
   onPinResult?: () => void;
   isCurrentResultPinned?: boolean;
@@ -33,6 +35,7 @@ export const AmbigramViewer: React.FC<AmbigramViewerProps> = ({
   onToggleHighlightMode,
   readabilityData,
   isReadabilityLoading = false,
+  belowCanvas,
   isGenerating = false,
   onPinResult,
   isCurrentResultPinned = false,
@@ -323,6 +326,8 @@ export const AmbigramViewer: React.FC<AmbigramViewerProps> = ({
           </div>
         </div>
       </div>
+
+      {belowCanvas}
 
       {/* 生成工程パイプライン (Processing Pipeline Steps) */}
       <PipelineViewer
