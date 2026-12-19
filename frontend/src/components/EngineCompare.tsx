@@ -32,6 +32,8 @@ interface EngineCompareProps {
   onSpeckSizeChange?: (val: number) => void;
   thinningMethod?: ThinningMethod;
   onThinningMethodChange?: (val: ThinningMethod) => void;
+  strokeGap?: number;
+  onStrokeGapChange?: (val: number) => void;
   enableSnap?: boolean;
   onEnableSnapChange?: (val: boolean) => void;
   snapStrength?: number;
@@ -73,6 +75,8 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
   onSpeckSizeChange,
   thinningMethod = "morphological",
   onThinningMethodChange,
+  strokeGap = 1.5,
+  onStrokeGapChange,
   enableSnap: _enableSnap = true,
   onEnableSnapChange,
   snapStrength = 0.75,
@@ -337,7 +341,7 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
                         {PARAM_LABELS.thinningMethod.title}
                       </span>
                       <div className="swiss-segmented" role="radiogroup" aria-labelledby="thinning-method-label" style={{ display: "flex", width: "100%" }}>
-                        {(["morphological", "zhang_suen"] as const).map((method) => (
+                        {(["morphological", "zhang_suen", "separated"] as const).map((method) => (
                           <button
                             key={method}
                             type="button"
@@ -352,6 +356,28 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
                         ))}
                       </div>
                       <span className="swiss-slider-hint">{PARAM_LABELS.thinningMethod[`${thinningMethod}Hint`]}</span>
+                    </div>
+                  )}
+
+                  {onStrokeGapChange && thinningMethod === "separated" && (
+                    <div className="swiss-slider-group">
+                      <div className="swiss-slider-header">
+                        <span>{PARAM_LABELS.strokeGap.title}</span>
+                        <span className="swiss-slider-val">
+                          {strokeGap > 0 ? `線幅の${strokeGap.toFixed(1)}倍` : "なし"}
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        className="swiss-slider"
+                        aria-label={PARAM_LABELS.strokeGap.title}
+                        min="0"
+                        max="3"
+                        step="0.1"
+                        value={strokeGap}
+                        onChange={(e) => onStrokeGapChange(parseFloat(e.target.value))}
+                      />
+                      <span className="swiss-slider-hint">{PARAM_LABELS.strokeGap.hint}</span>
                     </div>
                   )}
 

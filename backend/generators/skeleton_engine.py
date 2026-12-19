@@ -12,6 +12,7 @@ from .snap_warper import DEFAULT_WARP_METHOD, WARP_STEP_TEXT, normalize_warp_met
 from .thinning import (
     DEFAULT_THINNING_METHOD,
     THINNING_STEP_TEXT,
+    DEFAULT_STROKE_GAP,
     extract_centerline,
     normalize_thinning_method,
 )
@@ -30,7 +31,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
     マルチフォント自動最適化 & 重心微小シフト補正に対応。
     """
     def __init__(self):
-        # スロット画像キャッシュ: (c1, c2, size, stroke_thickness, diff_blend, pre_bold, str(font_path), shift, brush_style, stroke_modulation, enable_snap, snap_strength, return_intermediates, warp_method, centerline_threshold, speck_size, thinning_method) -> (result, intermediates)
+        # スロット画像キャッシュ: (c1, c2, size, stroke_thickness, diff_blend, pre_bold, str(font_path), shift, brush_style, stroke_modulation, enable_snap, snap_strength, return_intermediates, warp_method, centerline_threshold, speck_size, thinning_method, stroke_gap) -> (result, intermediates)
         self._slot_cache: dict[tuple, Any] = {}
 
     def render_glyph_bitmap(self, char: str, size: int = 512, font_path: Optional[Path] = None) -> np.ndarray:
@@ -85,6 +86,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         centerline_threshold: Optional[float] = None,
         speck_size: float = 0.0,
         thinning_method: str = DEFAULT_THINNING_METHOD,
+        stroke_gap: float = DEFAULT_STROKE_GAP,
     ) -> np.ndarray | tuple[np.ndarray, dict[str, np.ndarray]]:
         """
         1文字スロットにおける平均骨格線の抽出と単一ストローク再描画
@@ -101,7 +103,8 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         - centerline_threshold: 中心線を取り出す領域の閾値 (距離場の最大値に対する比率)。
           None なら同じ文字の組は CENTERLINE_THRESHOLD_SAME、違う文字の組は CENTERLINE_THRESHOLD_DIFF
         - speck_size: 取り除く点の、中心線の長さの上限 (線幅に対する倍率)。0 なら取り除かない
-        - thinning_method: 細線化の方式 (morphological: 従来のモルフォロジー骨格 / zhang_suen: 線のつながりを保つ)
+        - thinning_method: 細線化の方式 (morphological: 従来のモルフォロジー骨格 / zhang_suen: 線のつながりを保つ / separated: 交点で弱い線の端を離す)
+        - stroke_gap: separated 方式で、弱い線の端を離す長さ (線幅に対する倍率)
         """
         thinning_method = normalize_thinning_method(thinning_method)
         cache_key = (
@@ -109,6 +112,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
             str(font_path) if font_path else "", shift,
             brush_style, stroke_modulation, enable_snap, snap_strength, return_intermediates,
             normalize_warp_method(warp_method), centerline_threshold, speck_size, thinning_method,
+            stroke_gap if thinning_method == "separated" else None,
         )
         if cache_key in self._slot_cache:
             cached_val = self._slot_cache[cache_key]
@@ -202,7 +206,10 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         _, field_bin = cv2.threshold(field_norm, thresh_val, 255, cv2.THRESH_BINARY)
 
         # 4. 平均骨格（スケルトン中心線）を抽出
-        skeleton = extract_centerline(field_bin, thinning_method)
+        skeleton = extract_centerline(
+            field_bin, thinning_method, field=field_norm,
+            stroke_thickness=stroke_thickness, stroke_gap=stroke_gap, symmetric=(c1 == c2),
+        )
 
         # 中間ステップ4: 細線化スケルトン (uint8)
         step4_skeleton = skeleton.copy()
@@ -309,6 +316,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         centerline_threshold: Optional[float] = None,
         speck_size: float = 0.0,
         thinning_method: str = DEFAULT_THINNING_METHOD,
+        stroke_gap: float = DEFAULT_STROKE_GAP,
         cancel_event: Any = None,
         **params,
     ) -> dict[str, Any]:
@@ -392,6 +400,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
                 centerline_threshold=centerline_threshold,
                 speck_size=speck_size,
                 thinning_method=thinning_method,
+                stroke_gap=stroke_gap,
             )
             slots[i] = slot_img
             slot_intermediates[i] = inter
@@ -514,6 +523,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
                 "centerline_threshold": centerline_threshold,
                 "speck_size": speck_size,
                 "thinning_method": thinning_method,
+                "stroke_gap": stroke_gap if thinning_method == "separated" else None,
                 "selected_font_id": selected_fid,
                 "selected_font_name": selected_name,
                 "selected_style": selected_meta.get("style", "") if selected_meta else "",

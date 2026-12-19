@@ -73,7 +73,7 @@ export interface WordFontsEval {
 
 /** 近接ストローク吸引の変形方式。gaussian: 従来の平滑化方式 / tps: 薄板スプライン */
 export type WarpMethod = "gaussian" | "tps";
-export type ThinningMethod = "morphological" | "zhang_suen";
+export type ThinningMethod = "morphological" | "zhang_suen" | "separated";
 
 export interface GenerateParams {
   word: string;
@@ -92,6 +92,7 @@ export interface GenerateParams {
   snapStrength?: number;
   warpMethod?: WarpMethod;
   thinningMethod?: ThinningMethod;
+  strokeGap?: number; // separated 方式で、弱い線の端を交点から離す長さ (線幅に対する倍率)
   diffBlend?: number;
   preBold?: number;
   blendWeight?: number;
@@ -302,6 +303,7 @@ export async function generateAmbigram(
       snap_strength: params.snapStrength,
       warp_method: params.warpMethod,
       thinning_method: params.thinningMethod,
+      stroke_gap: params.strokeGap,
       diff_blend: params.diffBlend,
       pre_bold: params.preBold,
       blend_weight: params.blendWeight,

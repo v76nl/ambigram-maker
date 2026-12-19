@@ -17,6 +17,7 @@ export interface ParsedAmbigramConfig {
     snapStrength?: number;
     warpMethod?: WarpMethod;
     thinningMethod?: ThinningMethod;
+    strokeGap?: number;
     blendRatio?: number;
     highlightMode?: boolean;
     blendWeight?: number;
@@ -111,8 +112,12 @@ export function parseAmbigramConfig(data: any): ParsedAmbigramConfig {
     params.warpMethod = rawWarp;
   }
   const rawThinning = rawParams.thinning_method ?? rawParams.thinningMethod;
-  if (rawThinning === "morphological" || rawThinning === "zhang_suen") {
+  if (rawThinning === "morphological" || rawThinning === "zhang_suen" || rawThinning === "separated") {
     params.thinningMethod = rawThinning;
+  }
+  const rawGap = rawParams.stroke_gap ?? rawParams.strokeGap;
+  if (rawGap !== undefined && rawGap !== null) {
+    params.strokeGap = Number(rawGap);
   }
   if (rawParams.blend_ratio !== undefined || rawParams.blendRatio !== undefined) {
     params.blendRatio = Number(rawParams.blend_ratio ?? rawParams.blendRatio);

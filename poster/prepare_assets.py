@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 from generators.font_manager import font_manager  # noqa: E402
 from generators.skeleton_engine import SkeletonAmbigramEngine  # noqa: E402
 from generators.snap_warper import snap_warper  # noqa: E402
+from generators.thinning import DEFAULT_STROKE_GAP  # noqa: E402
 
 OUT = ROOT / "poster" / "build" / "assets"
 OUTPUT_DIR = ROOT / "output"
@@ -97,6 +98,7 @@ def saved_params(word: str) -> dict:
         "snap_strength": p.get("snap_strength", 0.75),
         "speck_size": p.get("speck_size", 0.0),
         "thinning_method": p.get("thinning_method"),
+        "stroke_gap": p.get("stroke_gap", DEFAULT_STROKE_GAP),
     }
 
 
@@ -115,7 +117,7 @@ def pipeline_layers(word: str) -> dict[str, np.ndarray]:
             brush_style=params["brush_style"], stroke_modulation=params["stroke_modulation"],
             enable_snap=True, snap_strength=params["snap_strength"],
             return_intermediates=True, warp_method="tps", speck_size=params["speck_size"],
-            thinning_method=params["thinning_method"],
+            thinning_method=params["thinning_method"], stroke_gap=params["stroke_gap"],
         )
         slots[i] = inter
         if i != n - 1 - i:

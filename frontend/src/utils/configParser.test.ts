@@ -28,6 +28,13 @@ describe("parseAmbigramConfig", () => {
     expect(parseAmbigramConfig(exported({})).parameters.speckSize).toBeUndefined();
   });
 
+  it("reads the stroke gap of the separated method", () => {
+    const { parameters } = parseAmbigramConfig(exported({ thinning_method: "separated", stroke_gap: 0 }));
+    expect(parameters.thinningMethod).toBe("separated");
+    expect(parameters.strokeGap).toBe(0);
+    expect(parseAmbigramConfig(exported({})).parameters.strokeGap).toBeUndefined();
+  });
+
   it("reads the thinning method and ignores unknown ones", () => {
     expect(parseAmbigramConfig(exported({ thinning_method: "zhang_suen" })).parameters.thinningMethod).toBe("zhang_suen");
     expect(parseAmbigramConfig(exported({ thinning_method: "unknown" })).parameters.thinningMethod).toBeUndefined();
