@@ -1,12 +1,13 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { CheckCircle2 } from "lucide-react";
-import type { WordItem, EngineResult, FontMeta, ReadabilityResponse } from "./services/api";
+import type { WordItem, EngineResult, FontMeta, ReadabilityResponse, WordFontsEval } from "./services/api";
 import {
   evaluateWord,
   generateAmbigram,
   getAvailableFonts,
   evaluateOffsets,
   evaluateReadability,
+  evaluateWordFonts,
 } from "./services/api";
 import { useWordSearch } from "./hooks/useWordSearch";
 import { useAmbigramParams } from "./hooks/useAmbigramParams";
@@ -104,6 +105,9 @@ export const App: React.FC = () => {
       .then(setAvailableFonts)
       .catch((err) => console.error("フォント一覧取得エラー:", err));
   }, []);
+
+  // 全フォントの順位。フォントを指定した生成の結果には、そのフォントのスコアしか含まれないため別に持つ
+  const [fontRanking, setFontRanking] = useState<{ word: string; data: WordFontsEval } | null>(null);
 
   // メイン画像生成の先行リクエストキャンセル用 & シーケンス番号管理
   const generateAbortRef = useRef<AbortController | null>(null);
@@ -261,6 +265,25 @@ export const App: React.FC = () => {
     },
     [selectedFont, customOffsets]
   );
+
+  // 全フォントの順位の取得 (画像の生成を優先し、最初の結果が出てから単語ごとに1回だけ)
+  const rankingWord = selectedWord
+    ? selectedWord.target_text || selectedWord.primary_display || selectedWord.word || selectedWord.reading
+    : "";
+  const hasResult = Object.keys(results).length > 0;
+  const hasRanking = fontRanking?.word === rankingWord;
+  useEffect(() => {
+    if (!rankingWord || !hasResult || hasRanking) return;
+    let cancelled = false;
+    evaluateWordFonts(rankingWord)
+      .then((data) => {
+        if (!cancelled) setFontRanking({ word: rankingWord, data });
+      })
+      .catch((err) => console.error("フォント順位の取得エラー:", err));
+    return () => {
+      cancelled = true;
+    };
+  }, [rankingWord, hasResult, hasRanking]);
 
   // 手動XYシフト変更ハンドラ（即座に一致率を再計算）
   const handleCustomOffsetsChange = useCallback(
@@ -629,6 +652,7 @@ export const App: React.FC = () => {
             onFontChange={handleFontChange}
             availableFonts={availableFonts}
             activeResult={currentResult}
+            fontRanking={hasRanking ? fontRanking?.data : null}
             customOffsets={customOffsets}
             onCustomOffsetsChange={handleCustomOffsetsChange}
             onResetOffsets={handleResetOffsets}
