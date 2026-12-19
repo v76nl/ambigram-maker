@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import sys
+import threading
 import time
 from typing import Any, Optional
 import numpy as np
@@ -103,6 +104,16 @@ class GenerateRequest(BaseModel):
     # Gemini API用パラメータ
     api_key: Optional[str] = None
     style_prompt: Optional[str] = "minimalist black calligraphy on pure white background, sharp vector aesthetic"
+
+
+class ThinningVariant(BaseModel):
+    thinning_method: str
+    speck_size: float = Field(default=0.0, ge=0.0, le=5.0)
+    stroke_gap: Optional[float] = Field(default=None, ge=0.0, le=4.0)
+
+
+class CompareThinningRequest(GenerateRequest):
+    variants: list[ThinningVariant] = Field(min_length=1, max_length=3)
 
 @app.get("/api/health")
 def health_check():
@@ -335,6 +346,56 @@ def eval_offsets(req: EvalOffsetsRequest):
         "offsets": res["offsets"],
     }
 
+def _generate_skeleton(req: GenerateRequest, target_word: str, cancel_event: threading.Event) -> dict[str, Any]:
+    """リクエストの設定で骨格平均化を実行する。省略された項目は互換性のための既定値で補う"""
+    snap_val = req.snap_strength if req.snap_strength is not None else 0.75
+    if req.enable_snap is False:
+        snap_val = 0.0
+
+    return skeleton_engine.generate(
+        target_word,
+        stroke_thickness=req.stroke_thickness or 15,
+        diff_blend=req.diff_blend if req.diff_blend is not None else 0.35,
+        pre_bold=req.pre_bold if req.pre_bold is not None else 4,
+        enable_snap=(snap_val > 0.0),
+        snap_strength=snap_val,
+        warp_method=normalize_warp_method(req.warp_method),
+        font_id=req.font or "auto",
+        brush_style=req.brush_style or "calligraphic",
+        stroke_modulation=req.stroke_modulation if req.stroke_modulation is not None else True,
+        speck_size=req.speck_size or 0.0,
+        thinning_method=normalize_thinning_method(req.thinning_method),
+        stroke_gap=req.stroke_gap if req.stroke_gap is not None else DEFAULT_STROKE_GAP,
+        custom_offsets=req.custom_offsets,
+        cancel_event=cancel_event,
+    )
+
+
+@app.post("/api/compare-thinning")
+def compare_thinning(req: CompareThinningRequest):
+    """細線化の方式だけを変えた骨格平均化の完成品を、まとめて生成する"""
+    if not req.word:
+        raise HTTPException(status_code=400, detail="単語を指定してください")
+    try:
+        normalize_warp_method(req.warp_method)
+        for variant in req.variants:
+            normalize_thinning_method(variant.thinning_method)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    cancel_event = gen_manager.start_comparison()
+    t0 = time.time()
+    target_word = finder.evaluate_word(req.word).get("target_text") or req.word
+    items = []
+    for variant in req.variants:
+        result = _generate_skeleton(req.model_copy(update=variant.model_dump()), target_word, cancel_event)
+        if cancel_event.is_set():
+            return {"word": req.word, "cancelled": True, "items": []}
+        items.append({"thinning_method": variant.thinning_method, "data": result["data"]})
+    logger.info(f"細線化の方式の比較完了: 単語='{req.word}' {len(items)}件 ({time.time() - t0:.3f}s)")
+    return {"word": req.word, "cancelled": False, "items": items}
+
+
 @app.post("/api/generate")
 def generate_ambigram(req: GenerateRequest):
     """指定した単語のアンビグラムを本来の表記（漢字・カタカナ・ひらがな）で生成"""
@@ -342,7 +403,7 @@ def generate_ambigram(req: GenerateRequest):
         raise HTTPException(status_code=400, detail="単語を指定してください")
     try:
         warp_method = normalize_warp_method(req.warp_method)
-        thinning_method = normalize_thinning_method(req.thinning_method)
+        normalize_thinning_method(req.thinning_method)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -412,27 +473,7 @@ def generate_ambigram(req: GenerateRequest):
             f"  [手法B: 骨格平均化] 実行中 (線幅={req.stroke_thickness}px, "
             f"異文字保持={req.diff_blend}, 事前太らせ={req.pre_bold}px, シフト={req.custom_offsets})..."
         )
-        snap_val = req.snap_strength if req.snap_strength is not None else 0.75
-        if req.enable_snap is False:
-            snap_val = 0.0
-
-        results["skeleton"] = skeleton_engine.generate(
-            target_word,
-            stroke_thickness=req.stroke_thickness or 15,
-            diff_blend=req.diff_blend if req.diff_blend is not None else 0.35,
-            pre_bold=req.pre_bold if req.pre_bold is not None else 4,
-            enable_snap=(snap_val > 0.0),
-            snap_strength=snap_val,
-            warp_method=warp_method,
-            font_id=font_id,
-            brush_style=req.brush_style or "calligraphic",
-            stroke_modulation=req.stroke_modulation if req.stroke_modulation is not None else True,
-            speck_size=req.speck_size or 0.0,
-            thinning_method=thinning_method,
-            stroke_gap=req.stroke_gap if req.stroke_gap is not None else DEFAULT_STROKE_GAP,
-            custom_offsets=req.custom_offsets,
-            cancel_event=cancel_event,
-        )
+        results["skeleton"] = _generate_skeleton(req, target_word, cancel_event)
         logger.info(f"  [手法B: 骨格平均化] 完了 ({time.time() - te:.3f}s)")
 
     if req.engine in ("bitmap", "all"):

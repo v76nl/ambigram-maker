@@ -66,3 +66,36 @@ def test_api_evaluate_readability():
     assert "is_supported1" in first_slot
     assert "status" in first_slot
     assert first_slot["status"] in ("perfect", "partial", "poor", "unsupported")
+
+
+def test_api_compare_thinning_matches_generate():
+    """並べて見せる絵は、その方式を選んで生成した完成品と同じになる"""
+    common = {"word": "長寿", "font": "zen_maru", "warp_method": "tps"}
+    variants = [
+        {"thinning_method": "morphological", "speck_size": 0.7},
+        {"thinning_method": "zhang_suen", "speck_size": 0},
+        {"thinning_method": "separated", "speck_size": 0, "stroke_gap": 0.8},
+    ]
+    res = client.post("/api/compare-thinning", json={**common, "variants": variants})
+    assert res.status_code == 200
+    items = res.json()["items"]
+    assert [i["thinning_method"] for i in items] == ["morphological", "zhang_suen", "separated"]
+    for variant, item in zip(variants, items):
+        single = client.post("/api/generate", json={**common, **variant, "engine": "skeleton"}).json()
+        assert single["results"]["skeleton"]["data"] == item["data"]
+
+
+def test_api_compare_thinning_rejects_unknown_method():
+    res = client.post("/api/compare-thinning", json={"word": "長寿", "variants": [{"thinning_method": "unknown"}]})
+    assert res.status_code == 400
+
+
+def test_generation_takes_priority_over_comparison():
+    from cancellation import GenerationManager
+
+    manager = GenerationManager()
+    generation = manager.start_generation()
+    comparison = manager.start_comparison()
+    assert not generation.is_set()
+    manager.start_generation()
+    assert comparison.is_set()
