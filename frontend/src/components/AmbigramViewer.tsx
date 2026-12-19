@@ -336,7 +336,6 @@ export const AmbigramViewer: React.FC<AmbigramViewerProps> = ({
         onSelectStep={setSelectedStepIndex}
       />
 
-      {/* AI客観文字認識率・双方向可読性評価 */}
       <ReadabilityCard
         data={readabilityData || null}
         isLoading={isReadabilityLoading}

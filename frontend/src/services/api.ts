@@ -126,6 +126,7 @@ export interface ReadabilityResponse {
   target_text: string;
   font_id: string;
   overall_readability: number | null;
+  cancelled?: boolean;
   slots: ReadabilitySlot[];
   model_type?: string;
 }
@@ -273,6 +274,35 @@ export async function evaluateWord(word: string): Promise<WordItem> {
   return data;
 }
 
+function toGenerateBody(params: GenerateParams) {
+  return {
+    word: params.word,
+    engine: params.engine || "all",
+    font: params.font || "auto",
+    custom_offsets: params.customOffsets,
+    blend_ratio: params.blendRatio,
+    stroke_width: params.strokeWidth,
+    highlight_mode: params.highlightMode,
+    dilation_size: params.dilationSize,
+    stroke_thickness: params.strokeThickness,
+    brush_style: params.brushStyle,
+    stroke_modulation: params.strokeModulation,
+    speck_size: params.speckSize,
+    enable_snap: params.enableSnap,
+    snap_strength: params.snapStrength,
+    warp_method: params.warpMethod,
+    thinning_method: params.thinningMethod,
+    stroke_gap: params.strokeGap,
+    diff_blend: params.diffBlend,
+    pre_bold: params.preBold,
+    blend_weight: params.blendWeight,
+    smoothness: params.smoothness,
+    threshold_val: params.thresholdVal,
+    api_key: params.apiKey,
+    style_prompt: params.stylePrompt,
+  };
+}
+
 export async function generateAmbigram(
   params: GenerateParams,
   signal?: AbortSignal
@@ -286,32 +316,7 @@ export async function generateAmbigram(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     signal,
-    body: JSON.stringify({
-      word: params.word,
-      engine: params.engine || "all",
-      font: params.font || "auto",
-      custom_offsets: params.customOffsets,
-      blend_ratio: params.blendRatio,
-      stroke_width: params.strokeWidth,
-      highlight_mode: params.highlightMode,
-      dilation_size: params.dilationSize,
-      stroke_thickness: params.strokeThickness,
-      brush_style: params.brushStyle,
-      stroke_modulation: params.strokeModulation,
-      speck_size: params.speckSize,
-      enable_snap: params.enableSnap,
-      snap_strength: params.snapStrength,
-      warp_method: params.warpMethod,
-      thinning_method: params.thinningMethod,
-      stroke_gap: params.strokeGap,
-      diff_blend: params.diffBlend,
-      pre_bold: params.preBold,
-      blend_weight: params.blendWeight,
-      smoothness: params.smoothness,
-      threshold_val: params.thresholdVal,
-      api_key: params.apiKey,
-      style_prompt: params.stylePrompt,
-    }),
+    body: JSON.stringify(toGenerateBody(params)),
   });
   if (!res.ok) {
     console.error(`[Ambigram API] ❌ アンビグラム生成エラー: ${res.statusText}`);
@@ -418,26 +423,19 @@ export async function evaluateWordFonts(word: string): Promise<WordFontsEval> {
   return data;
 }
 
+/** 指定した設定の完成品を文字認識モデルに読ませる。手法は skeleton か morphology */
 export async function evaluateReadability(
-  word: string,
-  font: string = "zen_maru",
-  customOffsets?: [number, number][],
+  params: GenerateParams,
   signal?: AbortSignal
 ): Promise<ReadabilityResponse> {
-  console.log(`[Ambigram API] 👁️ 客観的文字認識・可読性評価リクエスト: '${word}', font='${font}'`);
   const res = await fetch(`${API_BASE_URL}/evaluate-readability`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      word,
-      font,
-      custom_offsets: customOffsets,
-    }),
+    body: JSON.stringify(toGenerateBody(params)),
     signal,
   });
   if (!res.ok) {
-    throw new Error(`可読性評価エラー: ${res.statusText}`);
+    throw new Error(`文字認識モデルによる評価に失敗しました: ${res.statusText}`);
   }
   return res.json();
 }
-

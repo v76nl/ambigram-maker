@@ -1,16 +1,16 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { CheckCircle2 } from "lucide-react";
-import type { WordItem, EngineResult, FontMeta, ReadabilityResponse, WordFontsEval } from "./services/api";
+import type { WordItem, EngineResult, FontMeta, WordFontsEval } from "./services/api";
 import {
   evaluateWord,
   generateAmbigram,
   getAvailableFonts,
   evaluateOffsets,
-  evaluateReadability,
   evaluateWordFonts,
 } from "./services/api";
 import { useWordSearch } from "./hooks/useWordSearch";
 import { useAmbigramParams } from "./hooks/useAmbigramParams";
+import { useReadability } from "./hooks/useReadability";
 import { useThinningCompare } from "./hooks/useThinningCompare";
 import { parseAmbigramConfig } from "./utils/configParser";
 import { WordSearch } from "./components/WordSearch";
@@ -100,8 +100,6 @@ export const App: React.FC = () => {
     applyImportedConfig,
   } = useAmbigramParams();
 
-  const [readabilityData, setReadabilityData] = useState<ReadabilityResponse | null>(null);
-  const [isReadabilityLoading, setIsReadabilityLoading] = useState<boolean>(false);
   const [importToast, setImportToast] = useState<string | null>(null);
 
   // フォント一覧の取得
@@ -119,7 +117,6 @@ export const App: React.FC = () => {
   const generationSeqRef = useRef<number>(0);
   const prevWordRef = useRef<string | null>(null);
   const lastGeneratedKeyRef = useRef<string>("");
-  const lastReadabilityKeyRef = useRef<string>("");
 
   const getGenerationKey = useCallback(
     (
@@ -234,45 +231,6 @@ export const App: React.FC = () => {
     [activeEngine, selectedFont, customOffsets, params]
   );
 
-  // 可読性評価の先行リクエストキャンセル用
-  const readabilityAbortRef = useRef<AbortController | null>(null);
-
-  // 客観的文字認識・可読性評価の更新 (バックグラウンド低優先度実行)
-  const updateReadability = useCallback(
-    async (wordToEval: WordItem | null, fontId?: string, offsets?: [number, number][]) => {
-      if (!wordToEval) return;
-      const targetText = wordToEval.target_text || wordToEval.primary_display || wordToEval.word || wordToEval.reading;
-
-      // 直前の未完了リクエストを即座にキャンセルしてバックエンドのCPU負荷を解放
-      if (readabilityAbortRef.current) {
-        readabilityAbortRef.current.abort();
-      }
-      const controller = new AbortController();
-      readabilityAbortRef.current = controller;
-
-      setIsReadabilityLoading(true);
-      try {
-        const res = await evaluateReadability(
-          targetText,
-          fontId || selectedFont,
-          offsets || customOffsets || undefined,
-          controller.signal
-        );
-        setReadabilityData(res);
-      } catch (err: any) {
-        if (err.name !== "AbortError") {
-          console.error("可読性評価取得エラー:", err);
-        }
-      } finally {
-        if (readabilityAbortRef.current === controller) {
-          setIsReadabilityLoading(false);
-          readabilityAbortRef.current = null;
-        }
-      }
-    },
-    [selectedFont, customOffsets]
-  );
-
   // 全フォントの順位の取得 (画像の生成を優先し、最初の結果が出てから単語ごとに1回だけ)
   const currentWordKey = selectedWord
     ? selectedWord.target_text || selectedWord.primary_display || selectedWord.word || selectedWord.reading
@@ -369,26 +327,15 @@ export const App: React.FC = () => {
     getGenerationKey,
   ]);
 
-  // 2. 客観文字認識・可読性評価 (バックグラウンド低優先度実行: 600ms デバウンス & スライダー操作影響ゼロ)
-  useEffect(() => {
-    if (!selectedWord) return;
-    const currentWordText =
-      selectedWord.target_text || selectedWord.primary_display || selectedWord.word || selectedWord.reading;
-    const key = `${currentWordText}|${selectedFont}|${JSON.stringify(customOffsets)}`;
-    if (key === lastReadabilityKeyRef.current) return;
-
-    const timer = setTimeout(() => {
-      lastReadabilityKeyRef.current = key;
-      updateReadability(selectedWord, selectedFont, customOffsets || undefined);
-    }, 600);
-
-    return () => clearTimeout(timer);
-  }, [
-    selectedWord,
-    selectedFont,
+  // 2. 表示中の完成品を文字認識モデルに読ませる (主の画像の生成後)
+  const readability = useReadability({
+    engine: activeEngine,
+    word: currentWordKey,
+    font: selectedFont,
     customOffsets,
-    updateReadability,
-  ]);
+    params,
+    isGenerating,
+  });
 
   // 3. 細線化の3方式の比較 (開いている間だけ、主の画像の生成後に作る)
   const [isCompareOpen, setIsCompareOpen] = useState<boolean>(() => localStorage.getItem(COMPARE_OPEN_KEY) === "1");
@@ -420,14 +367,10 @@ export const App: React.FC = () => {
     // 選択中の単語をもう一度押しても条件は変わらず、生成が始まらない。結果を消すと「生成中」のまま止まる
     if (w === selectedWord && !customOffsets) return;
 
-    // 1. ブラウザ側で先行リクエスト (画像生成・可読性評価) を即座に強制中断
+    // 1. ブラウザ側で先行する画像生成のリクエストを即座に強制中断
     if (generateAbortRef.current) {
       generateAbortRef.current.abort();
       generateAbortRef.current = null;
-    }
-    if (readabilityAbortRef.current) {
-      readabilityAbortRef.current.abort();
-      readabilityAbortRef.current = null;
     }
 
     // 2. 直前の画像結果をクリアし、即座に生成中インジケータへ切り替え (視覚的即時フィードバック)
@@ -439,7 +382,6 @@ export const App: React.FC = () => {
     setCustomOffsets(null);
     setRecalculatedScore(null);
     lastGeneratedKeyRef.current = "";
-    lastReadabilityKeyRef.current = "";
   };
 
   // 自由入力単語の送信ハンドラ
@@ -448,16 +390,11 @@ export const App: React.FC = () => {
       generateAbortRef.current.abort();
       generateAbortRef.current = null;
     }
-    if (readabilityAbortRef.current) {
-      readabilityAbortRef.current.abort();
-      readabilityAbortRef.current = null;
-    }
     setResults({});
     setIsGenerating(true);
     setCustomOffsets(null);
     setRecalculatedScore(null);
     lastGeneratedKeyRef.current = "";
-    lastReadabilityKeyRef.current = "";
     const evaluated = await handleCustomWord(inputWord);
     if (!evaluated) setIsGenerating(false);
   };
@@ -652,8 +589,8 @@ export const App: React.FC = () => {
             onEngineChange={(engine) => setActiveEngine(engine)}
             highlightMode={params.highlightMode}
             onToggleHighlightMode={handleToggleHighlightMode}
-            readabilityData={readabilityData}
-            isReadabilityLoading={isReadabilityLoading}
+            readabilityData={readability.data}
+            isReadabilityLoading={readability.isLoading}
             isGenerating={isGenerating}
             onPinResult={handleTogglePinResult}
             isCurrentResultPinned={isCurrentResultPinned}
@@ -759,7 +696,7 @@ export const App: React.FC = () => {
             activeEngine={activeEngine}
             selectedFont={selectedFont}
             customOffsets={customOffsets}
-            readabilityData={readabilityData}
+            readabilityData={readability.currentData}
             dilationSize={params.dilationSize}
             strokeThickness={params.strokeThickness}
             diffBlend={params.diffBlend}

@@ -1890,3 +1890,66 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.readability-card {
+  margin-top: 1rem;
+  padding: 0.75rem 0.85rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.readability-title {
+  margin: 0 0 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.readability-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.6rem 1.5rem;
+  transition: opacity var(--ease-fast);
+}
+
+.readability-slots.loading {
+  opacity: 0.4;
+}
+
+.readability-slot {
+  margin: 0;
+  padding-top: 0.4rem;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.74rem;
+}
+
+.readability-slot > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.15rem 0;
+}
+
+.readability-slot dt {
+  font-weight: 600;
+}
+
+.readability-slot dd {
+  flex: 1;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.readability-top {
+  float: right;
+  color: var(--text-muted);
+}
+
+.readability-note {
+  margin: 0.6rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.6;
+  color: var(--text-muted);
+  word-break: auto-phrase;
+}
