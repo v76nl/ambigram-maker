@@ -71,7 +71,7 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
   onStrokeModulationChange,
   speckSize = 0,
   onSpeckSizeChange,
-  thinningMethod = "zhang_suen",
+  thinningMethod = "morphological",
   onThinningMethodChange,
   enableSnap: _enableSnap = true,
   onEnableSnapChange,
@@ -337,7 +337,7 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
                         {PARAM_LABELS.thinningMethod.title}
                       </span>
                       <div className="swiss-segmented" role="radiogroup" aria-labelledby="thinning-method-label" style={{ display: "flex", width: "100%" }}>
-                        {(["zhang_suen", "morphological"] as const).map((method) => (
+                        {(["morphological", "zhang_suen"] as const).map((method) => (
                           <button
                             key={method}
                             type="button"
