@@ -132,7 +132,7 @@ flowchart TB
 
     subgraph P3["再描画"]
         direction LR
-        S5["工程5<br/>調和平均距離場"] --> S6["工程6<br/>骨格を取り出す"] --> S7["工程7<br/>線を描き直す"]
+        S5["工程5<br/>調和平均距離場"] --> S6["工程6<br/>2値化"] --> S7["工程7<br/>骨格を取り出す<br/>Zhang-Suen / 従来"] --> S8["工程8<br/>線を描き直す"]
     end
 
     P1 --> P2 --> P3
@@ -146,7 +146,7 @@ flowchart TB
     <td align="center"><img src="site/public/generated/steps-00-1.webp" alt="工程1 正反を重ねた状態" width="200"><br><sub>工程1 正反を重ねる</sub></td>
     <td align="center"><img src="site/public/generated/steps-00-4.webp" alt="工程4 線を引き寄せた状態" width="200"><br><sub>工程4 線を引き寄せる</sub></td>
     <td align="center"><img src="site/public/generated/steps-00-5.webp" alt="工程5 調和平均距離場" width="200"><br><sub>工程5 調和平均距離場</sub></td>
-    <td align="center"><img src="site/public/generated/steps-00-7.webp" alt="工程7 描き直した結果" width="200"><br><sub>工程7 線を描き直す</sub></td>
+    <td align="center"><img src="site/public/generated/steps-00-7.webp" alt="工程8 描き直した結果" width="200"><br><sub>工程8 線を描き直す</sub></td>
   </tr>
 </table>
 
@@ -177,6 +177,7 @@ ambigram-maker/
 │   │   ├── base.py                 - 共通インターフェースと工程画像の変換
 │   │   ├── font_manager.py         - 書体の選定、ずらし量の探索、単語スコアの算出
 │   │   ├── snap_warper.py          - 近接ストロークの吸引 (TPS / ガウシアン平滑化)
+│   │   ├── thinning.py             - 中心線の抽出 (Zhang-Suen / モルフォロジー骨格)
 │   │   ├── skeleton_engine.py      - 骨格平均化
 │   │   ├── morphology_engine.py    - 論理積とモルフォロジー膨張
 │   │   ├── vector_engine.py        - ベクター合成
@@ -274,7 +275,7 @@ AI生成 (試作) を使うときは、環境変数 `GEMINI_API_KEY` か画面�
 
 | 手法 | ファイル | 内容 |
 | :-- | :-- | :-- |
-| 骨格平均化 | `skeleton_engine.py` | 正反の文字の距離変換を調和平均し、その骨格を楕円形の筆で描き直す。重なる部分は太く、片方だけの線は細くする。線幅に比べて短い、孤立した点は取り除く |
+| 骨格平均化 | `skeleton_engine.py` | 正反の文字の距離変換を調和平均し、その骨格を楕円形の筆で描き直す。重なる部分は太く、片方だけの線は細くする。線幅に比べて短い、孤立した点を取り除くこともできる |
 | 論理積 | `morphology_engine.py` | 正反の文字の重なり (論理積) を共通の核として取り出し、膨張と平滑化で線の太さと丸みを戻す |
 | ベクター合成 | `vector_engine.py` | fontTools で取り出した輪郭を重ねる。正位置だけの部分と回転だけの部分を色分けして表示できる |
 | ビットマップ | `bitmap_engine.py` | 正反の文字の重なりと差分のエネルギーを最適化する |
@@ -288,6 +289,15 @@ AI生成 (試作) を使うときは、環境変数 `GEMINI_API_KEY` か画面�
 - **従来**  
   骨格点の移動量をガウシアン平滑化で周囲へ広げます。  
   変形方式の記録がない設定JSONやAPI呼び出しは、この方式で再現されます。
+
+骨格平均化の細線化 (工程7) も、方式を選べます。
+
+- **Zhang-Suen**  
+  線のつながりを保って細くします (Zhang, Suen, 1984)。  
+  新しく作るときの既定の方式です。
+- **従来**  
+  モルフォロジー骨格を使います。交差部に切れ目が入り、線の先が枝分かれしやすくなります。  
+  細線化の記録がない設定JSONやAPI呼び出しは、この方式で再現されます。
 
 ## 7. 評価
 
@@ -373,5 +383,6 @@ SIL Open Font License の全文は [`backend/fonts/OFL.txt`](backend/fonts/OFL.t
 
 ### 関連ドキュメント
 
+- [`docs/research_notes.md`](docs/research_notes.md): 切れ目と可読性、縦画と横画の太さについての仮説と今後の計画
 - [`docs/ISSUES.md`](docs/ISSUES.md): 剛体回転の幾何的な限界と、近接ストロークの吸引による解決の検討
 - [`docs/OPTIMIZATION_PIPELINE.md`](docs/OPTIMIZATION_PIPELINE.md): 書体とずらし量の探索パイプラインの設計

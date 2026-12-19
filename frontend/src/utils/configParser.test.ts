@@ -28,6 +28,12 @@ describe("parseAmbigramConfig", () => {
     expect(parseAmbigramConfig(exported({})).parameters.speckSize).toBeUndefined();
   });
 
+  it("reads the thinning method and ignores unknown ones", () => {
+    expect(parseAmbigramConfig(exported({ thinning_method: "zhang_suen" })).parameters.thinningMethod).toBe("zhang_suen");
+    expect(parseAmbigramConfig(exported({ thinning_method: "unknown" })).parameters.thinningMethod).toBeUndefined();
+    expect(parseAmbigramConfig(exported({})).parameters.thinningMethod).toBeUndefined();
+  });
+
   it("ignores unknown warp methods", () => {
     const config = parseAmbigramConfig(exported({ warp_method: "unknown" }));
     expect(config.parameters.warpMethod).toBeUndefined();

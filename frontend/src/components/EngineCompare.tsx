@@ -1,6 +1,6 @@
 import React from "react";
 import { RefreshCw } from "lucide-react";
-import type { EngineResult, FontMeta, WarpMethod } from "../services/api";
+import type { EngineResult, FontMeta, ThinningMethod, WarpMethod } from "../services/api";
 import { PARAM_LABELS } from "../constants/labels";
 
 interface EngineCompareProps {
@@ -30,6 +30,8 @@ interface EngineCompareProps {
   onStrokeModulationChange?: (val: boolean) => void;
   speckSize?: number;
   onSpeckSizeChange?: (val: number) => void;
+  thinningMethod?: ThinningMethod;
+  onThinningMethodChange?: (val: ThinningMethod) => void;
   enableSnap?: boolean;
   onEnableSnapChange?: (val: boolean) => void;
   snapStrength?: number;
@@ -69,6 +71,8 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
   onStrokeModulationChange,
   speckSize = 0,
   onSpeckSizeChange,
+  thinningMethod = "zhang_suen",
+  onThinningMethodChange,
   enableSnap: _enableSnap = true,
   onEnableSnapChange,
   snapStrength = 0.75,
@@ -325,6 +329,30 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
                       />
                       <span>{PARAM_LABELS.strokeModulation.title}</span>
                     </label>
+                  )}
+
+                  {onThinningMethodChange && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem", marginTop: "0.3rem" }}>
+                      <span id="thinning-method-label" style={{ fontSize: "0.74rem", fontWeight: 500, color: "var(--text-secondary)" }}>
+                        {PARAM_LABELS.thinningMethod.title}
+                      </span>
+                      <div className="swiss-segmented" role="radiogroup" aria-labelledby="thinning-method-label" style={{ display: "flex", width: "100%" }}>
+                        {(["zhang_suen", "morphological"] as const).map((method) => (
+                          <button
+                            key={method}
+                            type="button"
+                            role="radio"
+                            aria-checked={thinningMethod === method}
+                            className={`swiss-segmented-btn ${thinningMethod === method ? "active" : ""}`}
+                            onClick={() => onThinningMethodChange(method)}
+                            style={{ flex: 1, padding: "0.3rem 0.2rem", fontSize: "0.72rem" }}
+                          >
+                            {PARAM_LABELS.thinningMethod[method]}
+                          </button>
+                        ))}
+                      </div>
+                      <span className="swiss-slider-hint">{PARAM_LABELS.thinningMethod[`${thinningMethod}Hint`]}</span>
+                    </div>
                   )}
 
                   {onSpeckSizeChange && (

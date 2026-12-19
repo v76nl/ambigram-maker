@@ -27,6 +27,7 @@ from generators.morphology_engine import MorphologyAmbigramEngine
 from generators.skeleton_engine import SkeletonAmbigramEngine
 from generators.font_manager import font_manager
 from generators.snap_warper import normalize_warp_method
+from generators.thinning import normalize_thinning_method
 from evaluation.recognizer import char_recognizer
 from cancellation import gen_manager
 
@@ -84,6 +85,8 @@ class GenerateRequest(BaseModel):
     stroke_modulation: Optional[bool] = True  # 井上・高橋(2020)§5に基づくストローク太さ変調
     # 取り除く点の、中心線の長さの上限 (線幅に対する倍率)。未指定は互換性のため 0 (取り除かない)
     speck_size: Optional[float] = Field(default=None, ge=0.0, le=5.0)
+    # 細線化の方式: "morphological" (従来) または "zhang_suen"。未指定は互換性のため "morphological"
+    thinning_method: Optional[str] = None
     # 手法A/B 共通パラメータ
     diff_blend: Optional[float] = 0.35
     pre_bold: Optional[int] = 4  # 事前太らせ量 (近接縦棒の結合力強化)
@@ -337,6 +340,7 @@ def generate_ambigram(req: GenerateRequest):
         raise HTTPException(status_code=400, detail="単語を指定してください")
     try:
         warp_method = normalize_warp_method(req.warp_method)
+        thinning_method = normalize_thinning_method(req.thinning_method)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -422,6 +426,7 @@ def generate_ambigram(req: GenerateRequest):
             brush_style=req.brush_style or "calligraphic",
             stroke_modulation=req.stroke_modulation if req.stroke_modulation is not None else True,
             speck_size=req.speck_size or 0.0,
+            thinning_method=thinning_method,
             custom_offsets=req.custom_offsets,
             cancel_event=cancel_event,
         )

@@ -9,6 +9,12 @@ from PIL import Image, ImageDraw, ImageFont
 from .base import BaseAmbigramGenerator, array_to_png_data_uri, make_bicolor_overlay, remove_specks
 from .font_manager import font_manager
 from .snap_warper import DEFAULT_WARP_METHOD, WARP_STEP_TEXT, normalize_warp_method, snap_warper
+from .thinning import (
+    DEFAULT_THINNING_METHOD,
+    THINNING_STEP_TEXT,
+    extract_centerline,
+    normalize_thinning_method,
+)
 
 # 中心線を取り出す領域の閾値 (正規化した距離場の最大値に対する比率)。
 # 違う文字の組は固有の線を残すため距離場に差分を足しているので、同じ文字の組より低くする
@@ -24,7 +30,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
     マルチフォント自動最適化 & 重心微小シフト補正に対応。
     """
     def __init__(self):
-        # スロット画像キャッシュ: (c1, c2, size, stroke_thickness, diff_blend, pre_bold, str(font_path), shift, brush_style, stroke_modulation, enable_snap, snap_strength, return_intermediates, warp_method, centerline_threshold, speck_size) -> (result, intermediates)
+        # スロット画像キャッシュ: (c1, c2, size, stroke_thickness, diff_blend, pre_bold, str(font_path), shift, brush_style, stroke_modulation, enable_snap, snap_strength, return_intermediates, warp_method, centerline_threshold, speck_size, thinning_method) -> (result, intermediates)
         self._slot_cache: dict[tuple, Any] = {}
 
     def render_glyph_bitmap(self, char: str, size: int = 512, font_path: Optional[Path] = None) -> np.ndarray:
@@ -60,22 +66,6 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
 
         return u8
 
-    def _morphological_skeleton(self, binary_img: np.ndarray) -> np.ndarray:
-        """モルフォロジー演算による細線化中心線の抽出"""
-        skel = np.zeros(binary_img.shape, np.uint8)
-        element = cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3))
-        temp = binary_img.copy()
-
-        while True:
-            eroded = cv2.erode(temp, element)
-            opened = cv2.morphologyEx(eroded, cv2.MORPH_OPEN, element)
-            subset = cv2.subtract(eroded, opened)
-            skel = cv2.bitwise_or(skel, subset)
-            temp = eroded.copy()
-            if cv2.countNonZero(temp) == 0:
-                break
-        return skel
-
     def generate_slot(
         self,
         c1: str,
@@ -94,6 +84,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         warp_method: str = DEFAULT_WARP_METHOD,
         centerline_threshold: Optional[float] = None,
         speck_size: float = 0.0,
+        thinning_method: str = DEFAULT_THINNING_METHOD,
     ) -> np.ndarray | tuple[np.ndarray, dict[str, np.ndarray]]:
         """
         1文字スロットにおける平均骨格線の抽出と単一ストローク再描画
@@ -110,12 +101,14 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         - centerline_threshold: 中心線を取り出す領域の閾値 (距離場の最大値に対する比率)。
           None なら同じ文字の組は CENTERLINE_THRESHOLD_SAME、違う文字の組は CENTERLINE_THRESHOLD_DIFF
         - speck_size: 取り除く点の、中心線の長さの上限 (線幅に対する倍率)。0 なら取り除かない
+        - thinning_method: 細線化の方式 (morphological: 従来のモルフォロジー骨格 / zhang_suen: 線のつながりを保つ)
         """
+        thinning_method = normalize_thinning_method(thinning_method)
         cache_key = (
             c1, c2, size, stroke_thickness, diff_blend, pre_bold,
             str(font_path) if font_path else "", shift,
             brush_style, stroke_modulation, enable_snap, snap_strength, return_intermediates,
-            normalize_warp_method(warp_method), centerline_threshold, speck_size,
+            normalize_warp_method(warp_method), centerline_threshold, speck_size, thinning_method,
         )
         if cache_key in self._slot_cache:
             cached_val = self._slot_cache[cache_key]
@@ -209,7 +202,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         _, field_bin = cv2.threshold(field_norm, thresh_val, 255, cv2.THRESH_BINARY)
 
         # 4. 平均骨格（スケルトン中心線）を抽出
-        skeleton = self._morphological_skeleton(field_bin)
+        skeleton = extract_centerline(field_bin, thinning_method)
 
         # 中間ステップ4: 細線化スケルトン (uint8)
         step4_skeleton = skeleton.copy()
@@ -286,6 +279,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
                 "step3": step3_overlay,
                 "step4": step4_overlay,
                 "step5": step3_field,
+                "region": field_bin,
                 "step6": step4_skeleton,
                 "step7": step7_render,
             }
@@ -314,6 +308,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         warp_method: str = DEFAULT_WARP_METHOD,
         centerline_threshold: Optional[float] = None,
         speck_size: float = 0.0,
+        thinning_method: str = DEFAULT_THINNING_METHOD,
         cancel_event: Any = None,
         **params,
     ) -> dict[str, Any]:
@@ -321,6 +316,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         if cancel_event and cancel_event.is_set():
             return {"engine": "skeleton", "type": "png", "data": "", "cancelled": True, "details": {}}
 
+        thinning_method = normalize_thinning_method(thinning_method)
         n = len(word)
         if n == 0:
             return {"engine": "skeleton", "type": "png", "data": "", "details": {}}
@@ -395,6 +391,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
                 warp_method=warp_method,
                 centerline_threshold=centerline_threshold,
                 speck_size=speck_size,
+                thinning_method=thinning_method,
             )
             slots[i] = slot_img
             slot_intermediates[i] = inter
@@ -442,6 +439,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         step3_img = np.hstack([s["step3"] for s in slot_intermediates])
         step4_img = np.hstack([s["step4"] for s in slot_intermediates])
         step5_img = np.hstack([s["step5"] for s in slot_intermediates])
+        region_img = np.hstack([s["region"] for s in slot_intermediates])
         step6_img = np.hstack([s["step6"] for s in slot_intermediates])
         step7_img = np.hstack([s["step7"] for s in slot_intermediates])
 
@@ -478,12 +476,18 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
             },
             {
                 "step": 6,
-                "title": "中心線細線化 (Morphological Thinning)",
-                "description": "調和平均が一定基準以上の領域を二値化（白黒化）し、線の連続性を保ったまま外周から1ピクセルずつ均等に削り落とすことで、両文字のちょうど真ん中を通る幅1pxの中心線を抽出します。",
-                "image": array_to_png_data_uri(step6_img, color_mode="black_on_white", add_padding=True),
+                "title": "2値化",
+                "description": "距離場の値が閾値を超えた画素だけを残し、白黒に分けます。ここで残った領域が、中心線のもとになります。",
+                "image": array_to_png_data_uri(region_img, color_mode="black_on_white", add_padding=True),
             },
             {
                 "step": 7,
+                "title": THINNING_STEP_TEXT[thinning_method]["title"],
+                "description": THINNING_STEP_TEXT[thinning_method]["description"],
+                "image": array_to_png_data_uri(step6_img, color_mode="black_on_white", add_padding=True),
+            },
+            {
+                "step": 8,
                 "title": "筆文字変調再描画",
                 "description": "共通部の線幅変調・端点筆圧減衰を適用し、毛筆楕円ブラシで滑らかな輪郭を形成"
                 + ("。線幅に比べて短い、孤立した点は除去" if speck_size > 0 else ""),
@@ -509,6 +513,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
                 "warp_method": warp_method,
                 "centerline_threshold": centerline_threshold,
                 "speck_size": speck_size,
+                "thinning_method": thinning_method,
                 "selected_font_id": selected_fid,
                 "selected_font_name": selected_name,
                 "selected_style": selected_meta.get("style", "") if selected_meta else "",
