@@ -11,15 +11,19 @@ import {
 } from "./services/api";
 import { useWordSearch } from "./hooks/useWordSearch";
 import { useAmbigramParams } from "./hooks/useAmbigramParams";
+import { useThinningCompare } from "./hooks/useThinningCompare";
 import { parseAmbigramConfig } from "./utils/configParser";
 import { WordSearch } from "./components/WordSearch";
 import { AmbigramViewer } from "./components/AmbigramViewer";
+import { ThinningCompare } from "./components/ThinningCompare";
 import { SymmetryCard } from "./components/SymmetryCard";
 import { FontSelector } from "./components/FontSelector";
 import { EngineCompare } from "./components/EngineCompare";
 import { ExportBar } from "./components/ExportBar";
 import { PinnedGallery } from "./components/PinnedGallery";
 import type { PinnedAmbigram } from "./types/pinned";
+
+const COMPARE_OPEN_KEY = "ambigram.thinningCompareOpen";
 
 export const App: React.FC = () => {
   // 単語探索カスタムフック
@@ -270,23 +274,23 @@ export const App: React.FC = () => {
   );
 
   // 全フォントの順位の取得 (画像の生成を優先し、最初の結果が出てから単語ごとに1回だけ)
-  const rankingWord = selectedWord
+  const currentWordKey = selectedWord
     ? selectedWord.target_text || selectedWord.primary_display || selectedWord.word || selectedWord.reading
     : "";
   const hasResult = Object.keys(results).length > 0;
-  const hasRanking = fontRanking?.word === rankingWord;
+  const hasRanking = fontRanking?.word === currentWordKey;
   useEffect(() => {
-    if (!rankingWord || !hasResult || hasRanking) return;
+    if (!currentWordKey || !hasResult || hasRanking) return;
     let cancelled = false;
-    evaluateWordFonts(rankingWord)
+    evaluateWordFonts(currentWordKey)
       .then((data) => {
-        if (!cancelled) setFontRanking({ word: rankingWord, data });
+        if (!cancelled) setFontRanking({ word: currentWordKey, data });
       })
       .catch((err) => console.error("フォント順位の取得エラー:", err));
     return () => {
       cancelled = true;
     };
-  }, [rankingWord, hasResult, hasRanking]);
+  }, [currentWordKey, hasResult, hasRanking]);
 
   // 手動XYシフト変更ハンドラ（即座に一致率を再計算）
   const handleCustomOffsetsChange = useCallback(
@@ -385,6 +389,21 @@ export const App: React.FC = () => {
     customOffsets,
     updateReadability,
   ]);
+
+  // 3. 細線化の3方式の比較 (開いている間だけ、主の画像の生成後に作る)
+  const [isCompareOpen, setIsCompareOpen] = useState<boolean>(() => localStorage.getItem(COMPARE_OPEN_KEY) === "1");
+  const toggleCompare = () => {
+    localStorage.setItem(COMPARE_OPEN_KEY, isCompareOpen ? "0" : "1");
+    setIsCompareOpen(!isCompareOpen);
+  };
+  const thinningCompare = useThinningCompare({
+    enabled: isCompareOpen && activeEngine === "skeleton",
+    word: currentWordKey,
+    font: selectedFont,
+    customOffsets,
+    params,
+    isGenerating,
+  });
 
   const handleToggleHighlightMode = () => {
     const nextVal = !params.highlightMode;
@@ -633,6 +652,20 @@ export const App: React.FC = () => {
             isGenerating={isGenerating}
             onPinResult={handleTogglePinResult}
             isCurrentResultPinned={isCurrentResultPinned}
+            belowCanvas={
+              activeEngine === "skeleton" && (
+                <ThinningCompare
+                  isOpen={isCompareOpen}
+                  onToggle={toggleCompare}
+                  images={thinningCompare.images}
+                  selected={params.thinningMethod}
+                  onSelect={setThinningMethod}
+                  isLoading={thinningCompare.isLoading}
+                  failed={thinningCompare.failed}
+                  onRetry={thinningCompare.retry}
+                />
+              )
+            }
           />
 
           {/* 複数フォント・単語の比較用 固定結果トレイ */}

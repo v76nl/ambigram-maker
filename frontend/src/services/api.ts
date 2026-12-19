@@ -326,6 +326,52 @@ export async function generateAmbigram(
   return data;
 }
 
+export interface ThinningVariant {
+  thinningMethod: ThinningMethod;
+  speckSize: number;
+  strokeGap: number;
+}
+
+export interface ThinningComparison {
+  cancelled: boolean;
+  items: { thinning_method: ThinningMethod; data: string }[];
+}
+
+/** 細線化の方式だけを変えた完成品をまとめて生成する */
+export async function compareThinning(
+  params: GenerateParams,
+  variants: ThinningVariant[],
+  signal?: AbortSignal
+): Promise<ThinningComparison> {
+  const res = await fetch(`${API_BASE_URL}/compare-thinning`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal,
+    body: JSON.stringify({
+      word: params.word,
+      font: params.font || "auto",
+      custom_offsets: params.customOffsets,
+      stroke_thickness: params.strokeThickness,
+      brush_style: params.brushStyle,
+      stroke_modulation: params.strokeModulation,
+      enable_snap: params.enableSnap,
+      snap_strength: params.snapStrength,
+      warp_method: params.warpMethod,
+      diff_blend: params.diffBlend,
+      pre_bold: params.preBold,
+      variants: variants.map((v) => ({
+        thinning_method: v.thinningMethod,
+        speck_size: v.speckSize,
+        stroke_gap: v.strokeGap,
+      })),
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`方式の比較に失敗しました: ${res.statusText}`);
+  }
+  return res.json();
+}
+
 export async function evaluateOffsets(
   word: string,
   font: string,
