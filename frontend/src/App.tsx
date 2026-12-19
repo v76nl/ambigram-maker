@@ -403,6 +403,7 @@ export const App: React.FC = () => {
     customOffsets,
     params,
     isGenerating,
+    mainResult: results.skeleton ?? null,
   });
 
   const handleToggleHighlightMode = () => {
@@ -416,6 +417,9 @@ export const App: React.FC = () => {
 
   // 単語選択ハンドラ (現在処理中の全処理を取り消して最優先割り込み)
   const handleSelectWord = (w: WordItem) => {
+    // 選択中の単語をもう一度押しても条件は変わらず、生成が始まらない。結果を消すと「生成中」のまま止まる
+    if (w === selectedWord && !customOffsets) return;
+
     // 1. ブラウザ側で先行リクエスト (画像生成・可読性評価) を即座に強制中断
     if (generateAbortRef.current) {
       generateAbortRef.current.abort();
@@ -454,7 +458,8 @@ export const App: React.FC = () => {
     setRecalculatedScore(null);
     lastGeneratedKeyRef.current = "";
     lastReadabilityKeyRef.current = "";
-    await handleCustomWord(inputWord);
+    const evaluated = await handleCustomWord(inputWord);
+    if (!evaluated) setIsGenerating(false);
   };
 
   // 設定インポート (parameters.json) ハンドラ
