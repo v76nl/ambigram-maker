@@ -1,3 +1,5 @@
+import numpy as np
+
 from generators.skeleton_engine import SkeletonAmbigramEngine
 from generators.morphology_engine import MorphologyAmbigramEngine
 from generators.vector_engine import VectorAmbigramEngine
@@ -45,7 +47,6 @@ def test_bitmap_engine_generation():
 
 def test_skeleton_centerline_threshold():
     """中心線の閾値を省略すると既定値と同じ結果になり、上げると残る線が減る"""
-    import numpy as np
     from generators.skeleton_engine import CENTERLINE_THRESHOLD_DIFF
 
     engine = SkeletonAmbigramEngine()
@@ -60,7 +61,6 @@ def test_skeleton_centerline_threshold():
 
 def test_remove_specks_judges_by_centerline_length():
     """太くても中心線が短い点は消し、細くても長い線は残す。すべて短いときは最大の成分を残す"""
-    import numpy as np
     from generators.base import remove_specks
 
     img = np.zeros((100, 100), dtype=np.uint8)
@@ -80,8 +80,6 @@ def test_remove_specks_judges_by_centerline_length():
 def test_skeleton_speck_removal():
     """点の除去は既定で無効。有効にすると点が減り、180度回転対称は保たれる"""
     import cv2
-    import numpy as np
-
     engine = SkeletonAmbigramEngine()
 
     def components(img):
@@ -95,3 +93,18 @@ def test_skeleton_speck_removal():
 
     same = engine.generate_slot("曜", "曜", speck_size=0.7)
     assert np.array_equal(same, cv2.rotate(same, cv2.ROTATE_180))
+
+
+def test_skeleton_reuses_field_without_changing_output():
+    """細線化の方式や線幅だけを変えたとき、使い回した距離場からも同じ絵ができる"""
+    options = {"warp_method": "tps", "thinning_method": "separated", "stroke_thickness": 17}
+    shared = SkeletonAmbigramEngine()
+    shared.generate_slot("長", "寿", size=256, return_intermediates=True, warp_method="tps")
+    assert len(shared._field_cache) == 1
+    reused, steps = shared.generate_slot("長", "寿", size=256, return_intermediates=True, **options)
+    assert len(shared._field_cache) == 1
+    fresh, fresh_steps = SkeletonAmbigramEngine().generate_slot(
+        "長", "寿", size=256, return_intermediates=True, **options
+    )
+    assert np.array_equal(reused, fresh)
+    assert all(np.array_equal(steps[key], fresh_steps[key]) for key in fresh_steps)
