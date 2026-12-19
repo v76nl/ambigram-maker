@@ -1,12 +1,14 @@
 import React, { useCallback, useMemo, useRef, useLayoutEffect } from "react";
 import { Sparkles, Type, RotateCcw } from "lucide-react";
-import type { FontMeta, EngineResult, FontScoreItem } from "../services/api";
+import type { FontMeta, EngineResult, FontScoreItem, WordFontsEval } from "../services/api";
 
 interface FontSelectorProps {
   selectedFont: string;
   onFontChange: (fontId: string) => void;
   availableFonts: FontMeta[];
   activeResult: EngineResult | null;
+  /** 全フォントの順位。取得前は null */
+  fontRanking?: WordFontsEval | null;
   customOffsets?: [number, number][] | null;
   onCustomOffsetsChange?: (offsets: [number, number][]) => void;
   onResetOffsets?: () => void;
@@ -19,6 +21,7 @@ export const FontSelector: React.FC<FontSelectorProps> = ({
   onFontChange,
   availableFonts,
   activeResult,
+  fontRanking,
   customOffsets,
   onCustomOffsetsChange,
   onResetOffsets,
@@ -26,9 +29,13 @@ export const FontSelector: React.FC<FontSelectorProps> = ({
   recalculatedScore,
 }) => {
   const details = activeResult?.details;
-  const bestFontId = details?.best_font_id;
   const selectedFontName = details?.selected_font_name;
-  const fontScores = details?.font_scores as FontScoreItem[] | undefined;
+  const resultScores = details?.font_scores as FontScoreItem[] | undefined;
+  // 1書体だけのスコアは順位として扱わない (指定した書体が常に1位になるため)
+  const isFullResult = (resultScores?.length ?? 0) > 1;
+  const fontScores = fontRanking?.font_scores ?? resultScores;
+  const bestFontId = fontRanking?.best_font_id ?? (isFullResult ? details?.best_font_id : undefined);
+  const hasFullScores = !!fontRanking || isFullResult;
   const selectedOffsets = details?.selected_offsets as [number, number][] | undefined;
 
   // 各フォントのスコア辞書
@@ -44,7 +51,7 @@ export const FontSelector: React.FC<FontSelectorProps> = ({
 
   // 解析完了時にスコア降順（高い順）にソート
   const sortedFonts = useMemo(() => {
-    if (!fontScores || fontScores.length === 0) {
+    if (!hasFullScores) {
       return availableFonts;
     }
     return [...availableFonts].sort((a, b) => {
@@ -52,7 +59,7 @@ export const FontSelector: React.FC<FontSelectorProps> = ({
       const scoreB = scoreMap.get(b.id)?.score ?? -1;
       return scoreB - scoreA;
     });
-  }, [availableFonts, fontScores, scoreMap]);
+  }, [availableFonts, hasFullScores, scoreMap]);
 
   // 並び替え時のスムーズなFLIPアニメーション
   const listRef = useRef<HTMLDivElement>(null);
@@ -67,7 +74,8 @@ export const FontSelector: React.FC<FontSelectorProps> = ({
       const id = item.dataset.fontId;
       if (!id) return;
       const prevTop = prevPositionsRef.current.get(id);
-      const currentTop = item.getBoundingClientRect().top;
+      // offsetTop は、動かしている途中の transform やスクロールの影響を受けない
+      const currentTop = item.offsetTop;
 
       if (prevTop !== undefined && Math.abs(prevTop - currentTop) > 0.5) {
         const deltaY = prevTop - currentTop;
@@ -86,14 +94,14 @@ export const FontSelector: React.FC<FontSelectorProps> = ({
     items.forEach((item) => {
       const id = item.dataset.fontId;
       if (id) {
-        nextPositions.set(id, item.getBoundingClientRect().top);
+        nextPositions.set(id, item.offsetTop);
       }
     });
     prevPositionsRef.current = nextPositions;
   }, [sortedFonts]);
 
   const isAuto = selectedFont === "auto";
-  const currentFid = isAuto ? (bestFontId || "zen_maru") : selectedFont;
+  const currentFid = isAuto ? (bestFontId || details?.selected_font_id || "zen_maru") : selectedFont;
 
   const getFontFamily = (fontId: string): string => {
     switch (fontId) {
@@ -229,7 +237,7 @@ export const FontSelector: React.FC<FontSelectorProps> = ({
               onClick={() => onFontChange(font.id)}
             >
               <div style={{ display: "flex", alignItems: "center", minWidth: 0 }}>
-                <span className="font-item-rank">#{idx + 1}</span>
+                <span className="font-item-rank">{hasFullScores ? `#${idx + 1}` : "-"}</span>
                 <span
                   className={`font-item-name font-family-${font.id}`}
                   style={{ fontFamily: getFontFamily(font.id) }}

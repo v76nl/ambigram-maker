@@ -1,3 +1,4 @@
+from copy import deepcopy
 from pathlib import Path
 from typing import Any, Optional
 import numpy as np
@@ -472,12 +473,18 @@ class FontManager:
         font_id: str,
         custom_offsets: list[tuple[int, int]],
     ) -> dict[str, Any]:
-        """指定単語・指定フォントに対し、カスタムオフセットでの一致率スコアを計算"""
+        """
+        指定単語・指定フォントに対し、カスタムオフセットでの一致率スコアを計算。
+        font_id が "auto" なら、その単語で最もスコアが高いフォントを使う。
+        """
         n = len(word)
         if n < 1:
             return {"score": 0.0, "geometric_mean": 0.0, "min_pair_score": 0.0, "pair_scores": [], "offsets": []}
 
-        fid = font_id if (font_id and font_id != "auto") else "zen_maru"
+        if font_id == "auto":
+            fid = self.evaluate_word_fonts(word)["best_font_id"]
+        else:
+            fid = font_id or "zen_maru"
         half_len = (n + 1) // 2
         pair_scores = []
         normalized_offsets = []
@@ -572,10 +579,11 @@ class FontManager:
         """
         指定単語に対し、全フォント候補の幾何一致度スコアと最適オフセットを算出。
         最もスコアが高いフォントを自動決定する。キャッシュを活用して再計算を回避。
+        呼び出し側が手動シフトのスコアで上書きしてもキャッシュが変わらないよう、複製を返す。
         """
         cache_key = (word, is_common)
         if cache_key in self._word_font_cache:
-            return self._word_font_cache[cache_key]
+            return deepcopy(self._word_font_cache[cache_key])
 
         n = len(word)
         if n < 1:
@@ -638,7 +646,7 @@ class FontManager:
         }
         if len(self._word_font_cache) > 1024:
             self._word_font_cache.clear()
-        self._word_font_cache[cache_key] = res
+        self._word_font_cache[cache_key] = deepcopy(res)
         return res
 
 # シングルトンインスタンス
