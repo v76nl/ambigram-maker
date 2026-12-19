@@ -83,6 +83,7 @@ export const App: React.FC = () => {
     setStrokeModulation,
     setSpeckSize,
     setThinningMethod,
+    setStrokeGap,
     setDiffBlend,
     setPreBold,
     setSnapStrength,
@@ -139,6 +140,7 @@ export const App: React.FC = () => {
           strokeModulation: p.strokeModulation,
           speckSize: p.speckSize,
           thinningMethod: p.thinningMethod,
+          strokeGap: p.strokeGap,
           diffBlend: p.diffBlend,
           preBold: p.preBold,
           snapStrength: p.snapStrength,
@@ -192,6 +194,7 @@ export const App: React.FC = () => {
             strokeModulation: params.strokeModulation,
             speckSize: params.speckSize,
             thinningMethod: params.thinningMethod,
+            strokeGap: params.strokeGap,
             enableSnap: params.snapStrength > 0,
             snapStrength: params.snapStrength,
             warpMethod: params.warpMethod,
@@ -688,9 +691,11 @@ export const App: React.FC = () => {
             strokeModulation={params.strokeModulation}
             speckSize={params.speckSize}
             thinningMethod={params.thinningMethod}
+            strokeGap={params.strokeGap}
             onStrokeModulationChange={setStrokeModulation}
             onSpeckSizeChange={setSpeckSize}
             onThinningMethodChange={setThinningMethod}
+            onStrokeGapChange={setStrokeGap}
             enableSnap={params.snapStrength > 0}
             onEnableSnapChange={(val) => setSnapStrength(val ? 0.75 : 0.0)}
             snapStrength={params.snapStrength}
@@ -727,6 +732,7 @@ export const App: React.FC = () => {
             strokeModulation={params.strokeModulation}
             speckSize={params.speckSize}
             thinningMethod={params.thinningMethod}
+            strokeGap={params.strokeGap}
             enableSnap={params.snapStrength > 0}
             snapStrength={params.snapStrength}
             warpMethod={params.warpMethod}

@@ -14,6 +14,7 @@ export interface AmbigramParams {
   strokeModulation: boolean;
   speckSize: number;
   thinningMethod: ThinningMethod;
+  strokeGap: number;
   // 共通 (手法A/B)
   diffBlend: number;
   preBold: number;
@@ -29,11 +30,14 @@ export interface AmbigramParams {
 }
 
 // 細線化の方式ごとの、点の除去の初期値。
-// Zhang-Suen では断片がほとんど出ず、短い線の両端も削られて文字の点まで消えやすいため、除去しない
+// Zhang-Suen とそれをもとにした方式では断片がほとんど出ず、短い線の両端も削られて文字の点まで消えやすいため、除去しない
 export const DEFAULT_SPECK_SIZE: Record<ThinningMethod, number> = {
   zhang_suen: 0,
+  separated: 0,
   morphological: 0.7,
 };
+
+export const DEFAULT_STROKE_GAP = 1.5;
 
 export function useAmbigramParams() {
   const [blendRatio, setBlendRatio] = useState<number>(0.5);
@@ -46,6 +50,7 @@ export function useAmbigramParams() {
   const [speckSize, setSpeckSize] = useState<number>(DEFAULT_SPECK_SIZE.morphological);
   // Zhang-Suen は別々の画がつながって網目のように見えやすいため、初期値は従来方式とする
   const [thinningMethod, setThinningMethod] = useState<ThinningMethod>("morphological");
+  const [strokeGap, setStrokeGap] = useState<number>(DEFAULT_STROKE_GAP);
   const [diffBlend, setDiffBlend] = useState<number>(0.35);
   const [preBold, setPreBold] = useState<number>(4);
   const [snapStrength, setSnapStrength] = useState<number>(0.75);
@@ -78,6 +83,7 @@ export function useAmbigramParams() {
     if (p.strokeModulation !== undefined) setStrokeModulation(p.strokeModulation);
     setSpeckSize(p.speckSize ?? 0);
     setThinningMethod(p.thinningMethod ?? "morphological");
+    setStrokeGap(p.strokeGap ?? DEFAULT_STROKE_GAP);
     if (p.diffBlend !== undefined) setDiffBlend(p.diffBlend);
     if (p.preBold !== undefined) setPreBold(p.preBold);
     if (p.snapStrength !== undefined) setSnapStrength(p.snapStrength);
@@ -98,6 +104,7 @@ export function useAmbigramParams() {
       strokeModulation,
       speckSize,
       thinningMethod,
+      strokeGap,
       diffBlend,
       preBold,
       snapStrength,
@@ -117,6 +124,7 @@ export function useAmbigramParams() {
       strokeModulation,
       speckSize,
       thinningMethod,
+      strokeGap,
       diffBlend,
       preBold,
       snapStrength,
@@ -139,6 +147,7 @@ export function useAmbigramParams() {
     setStrokeModulation,
     setSpeckSize,
     setThinningMethod: changeThinningMethod,
+    setStrokeGap,
     setDiffBlend,
     setPreBold,
     setSnapStrength,

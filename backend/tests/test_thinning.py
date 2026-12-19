@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from generators.skeleton_engine import SkeletonAmbigramEngine
-from generators.thinning import extract_centerline, normalize_thinning_method
+from generators.thinning import extract_centerline, normalize_thinning_method, separate_strokes
 
 
 def _parts(img):
@@ -68,3 +68,42 @@ def test_steps_show_binarized_region_before_centerline():
     assert steps[5]["title"] == "2値化"
     assert "Zhang-Suen" in steps[6]["title"]
     assert result["details"]["thinning_method"] == "zhang_suen"
+
+
+def test_separated_method_detaches_weak_bar_and_keeps_it():
+    """太い縦線につながる細い横線は、消えずに縦線から離れる"""
+    img = np.zeros((200, 200), np.uint8)
+    img[20:180, 40:64] = 255
+    img[95:105, 60:170] = 255
+    field = cv2.distanceTransform(img, cv2.DIST_L2, 5)
+
+    assert _parts(extract_centerline(img, "zhang_suen")) == 1
+    separated = extract_centerline(img, "separated", field=field)
+    assert _parts(separated) == 2
+    assert (separated[:, 110:160] > 0).any()
+    # 離す量が 0 なら切らない
+    assert _parts(extract_centerline(img, "separated", field=field, stroke_gap=0.0)) == 1
+
+
+def test_separate_strokes_keeps_dots_that_were_already_apart():
+    skel = np.zeros((200, 200), np.uint8)
+    skel[20:180, 50] = 255
+    skel[100, 50:170] = 255
+    skel[30:34, 150] = 255
+    field = np.full(skel.shape, 1.0, np.float32)
+    field[:, 50] = 10.0
+    assert (separate_strokes(skel, field, gap=22)[30:34, 150] > 0).all()
+
+
+def test_separated_method_is_symmetric_and_adjustable():
+    engine = SkeletonAmbigramEngine()
+    same = engine.generate_slot("曜", "曜", thinning_method="separated")
+    assert np.array_equal(same, cv2.rotate(same, cv2.ROTATE_180))
+    none = engine.generate_slot("長", "寿", thinning_method="separated", stroke_gap=0.0)
+    wide = engine.generate_slot("長", "寿", thinning_method="separated", stroke_gap=1.5)
+    assert _parts(wide) > _parts(none)
+
+
+def test_generate_records_stroke_gap():
+    details = SkeletonAmbigramEngine().generate("長寿", thinning_method="separated", stroke_gap=0.8)["details"]
+    assert (details["thinning_method"], details["stroke_gap"]) == ("separated", 0.8)

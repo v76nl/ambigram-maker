@@ -30,8 +30,14 @@ export const PARAM_LABELS = {
     title: "細線化の方式",
     zhang_suen: "Zhang-Suen",
     morphological: "従来",
+    separated: "画を離す",
     zhang_suenHint: "線のつながりを保って細くします。線の先の枝分かれは減りますが、画どうしがつながって見えることがあります",
+    separatedHint: "Zhang-Suen のなめらかな線のまま、交わる所で弱いほうの線の端を離します",
     morphologicalHint: "交差部に切れ目が入り、かすれた筆のようになります。以前の作品と同じ結果になります",
+  },
+  strokeGap: {
+    title: "画を離す量",
+    hint: "▲増: 画どうしがつながって見えるとき / ▼減: 線が減りすぎて元の字から離れるとき",
   },
   speckSize: {
     title: "細かな点の除去",

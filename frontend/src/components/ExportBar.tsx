@@ -20,6 +20,7 @@ interface ExportBarProps {
   strokeModulation?: boolean;
   speckSize?: number;
   thinningMethod?: ThinningMethod;
+  strokeGap?: number;
   enableSnap?: boolean;
   snapStrength?: number;
   warpMethod?: WarpMethod;
@@ -48,6 +49,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
   strokeModulation = true,
   speckSize = 0,
   thinningMethod = "morphological",
+  strokeGap,
   enableSnap = true,
   snapStrength = 0.75,
   warpMethod = "tps",
@@ -170,6 +172,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
       engineParams.stroke_modulation = strokeModulation;
       engineParams.speck_size = speckSize;
       engineParams.thinning_method = thinningMethod;
+      if (thinningMethod === "separated") engineParams.stroke_gap = strokeGap;
       engineParams.enable_snap = enableSnap;
       engineParams.snap_strength = snapStrength;
       engineParams.warp_method = warpMethod;
