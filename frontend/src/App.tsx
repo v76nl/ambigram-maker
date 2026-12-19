@@ -729,8 +729,6 @@ export const App: React.FC = () => {
             onSpeckSizeChange={setSpeckSize}
             onThinningMethodChange={setThinningMethod}
             onStrokeGapChange={setStrokeGap}
-            enableSnap={params.snapStrength > 0}
-            onEnableSnapChange={(val) => setSnapStrength(val ? 0.75 : 0.0)}
             snapStrength={params.snapStrength}
             onSnapStrengthChange={setSnapStrength}
             warpMethod={params.warpMethod}
