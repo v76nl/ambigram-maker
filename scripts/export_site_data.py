@@ -25,6 +25,7 @@ from generators.skeleton_engine import (  # noqa: E402
     CENTERLINE_THRESHOLD_DIFF,
     SkeletonAmbigramEngine,
 )
+from generators.thinning import DEFAULT_STROKE_GAP  # noqa: E402
 
 OUTPUT_DIR = ROOT / "output"
 PUBLIC_DIR = ROOT / "site" / "public" / "generated"
@@ -71,6 +72,7 @@ def load_parameters(word: str) -> dict[str, Any]:
         "centerline_threshold": None,
         "speck_size": params.get("speck_size", 0.0),
         "thinning_method": params.get("thinning_method"),
+        "stroke_gap": params.get("stroke_gap", DEFAULT_STROKE_GAP),
     }
 
 
@@ -142,6 +144,7 @@ def generate_final(engine: SkeletonAmbigramEngine, word: str, params: dict[str, 
         centerline_threshold=params["centerline_threshold"],
         speck_size=params["speck_size"],
         thinning_method=params["thinning_method"],
+        stroke_gap=params["stroke_gap"],
     )
     encoded = result["data"].split(",", 1)[1]
     image = Image.open(io.BytesIO(base64.b64decode(encoded))).convert("RGB")
@@ -172,6 +175,7 @@ def generate_steps(engine: SkeletonAmbigramEngine, word: str, params: dict[str, 
             centerline_threshold=params["centerline_threshold"],
             speck_size=params["speck_size"],
             thinning_method=params["thinning_method"],
+            stroke_gap=params["stroke_gap"],
         )
         slots[i] = intermediates
         if i != n - 1 - i:
@@ -227,6 +231,7 @@ def generate_raw_field(engine: SkeletonAmbigramEngine, word: str, params: dict[s
             centerline_threshold=params["centerline_threshold"],
             speck_size=params["speck_size"],
             thinning_method=params["thinning_method"],
+            stroke_gap=params["stroke_gap"],
         )
         fields[i] = intermediates["step5"]
         if i != n - 1 - i:
