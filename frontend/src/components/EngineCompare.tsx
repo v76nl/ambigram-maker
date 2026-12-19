@@ -1,6 +1,7 @@
 import React from "react";
 import { RefreshCw } from "lucide-react";
 import type { EngineResult, FontMeta, ThinningMethod, WarpMethod } from "../services/api";
+import { SliderHint } from "./SliderHint";
 import { PARAM_LABELS } from "../constants/labels";
 
 interface EngineCompareProps {
@@ -34,8 +35,6 @@ interface EngineCompareProps {
   onThinningMethodChange?: (val: ThinningMethod) => void;
   strokeGap?: number;
   onStrokeGapChange?: (val: number) => void;
-  enableSnap?: boolean;
-  onEnableSnapChange?: (val: boolean) => void;
   snapStrength?: number;
   onSnapStrengthChange?: (val: number) => void;
   warpMethod?: WarpMethod;
@@ -77,8 +76,6 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
   onThinningMethodChange,
   strokeGap = 1.5,
   onStrokeGapChange,
-  enableSnap: _enableSnap = true,
-  onEnableSnapChange,
   snapStrength = 0.75,
   onSnapStrengthChange,
   warpMethod = "tps",
@@ -164,7 +161,7 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
                     value={preBold}
                     onChange={(e) => onPreBoldChange(parseInt(e.target.value, 10))}
                   />
-                  <span className="swiss-slider-hint">{PARAM_LABELS.preBold.hint}</span>
+                  <SliderHint hint={PARAM_LABELS.preBold.hint} />
                 </div>
               )}
 
@@ -182,10 +179,10 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
                   value={diffBlend}
                   onChange={(e) => onDiffBlendChange(parseFloat(e.target.value))}
                 />
-                <span className="swiss-slider-hint">{PARAM_LABELS.diffBlend.hint}</span>
+                <SliderHint hint={PARAM_LABELS.diffBlend.hint} />
               </div>
 
-              {(onSnapStrengthChange || onEnableSnapChange) && (
+              {onSnapStrengthChange && (
                 <div className="swiss-slider-group">
                   <div className="swiss-slider-header">
                     <span>{PARAM_LABELS.snapStrength.title}</span>
@@ -194,17 +191,14 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
                   <input
                     type="range"
                     className="swiss-slider"
+                    aria-label={PARAM_LABELS.snapStrength.title}
                     min="0"
                     max="1"
                     step="0.05"
                     value={snapStrength}
-                    onChange={(e) => {
-                      const val = parseFloat(e.target.value);
-                      if (onSnapStrengthChange) onSnapStrengthChange(val);
-                      if (onEnableSnapChange) onEnableSnapChange(val > 0);
-                    }}
+                    onChange={(e) => onSnapStrengthChange(parseFloat(e.target.value))}
                   />
-                  <span className="swiss-slider-hint">{PARAM_LABELS.snapStrength.hint}</span>
+                  <SliderHint hint={PARAM_LABELS.snapStrength.hint} />
                 </div>
               )}
 
@@ -255,7 +249,7 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
                       value={dilationSize}
                       onChange={(e) => onDilationSizeChange(parseInt(e.target.value, 10))}
                     />
-                    <span className="swiss-slider-hint">{PARAM_LABELS.dilationSize.hint}</span>
+                    <SliderHint hint={PARAM_LABELS.dilationSize.hint} />
                   </div>
 
                   <div className="swiss-slider-group">
@@ -272,7 +266,7 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
                       value={smoothness}
                       onChange={(e) => onSmoothnessChange(parseInt(e.target.value, 10))}
                     />
-                    <span className="swiss-slider-hint">{PARAM_LABELS.smoothness.hint}</span>
+                    <SliderHint hint={PARAM_LABELS.smoothness.hint} />
                   </div>
 
                   {renderCommonStrokeControls()}
@@ -296,7 +290,7 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
                       value={strokeThickness}
                       onChange={(e) => onStrokeThicknessChange(parseInt(e.target.value, 10))}
                     />
-                    <span className="swiss-slider-hint">{PARAM_LABELS.strokeThickness.hint}</span>
+                    <SliderHint hint={PARAM_LABELS.strokeThickness.hint} />
                   </div>
 
                   {/* 先行研究: 筆文字スタイル & 太さ変調 (井上・高橋 2020 §5 / 野村 2018) */}
@@ -377,7 +371,7 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
                         value={strokeGap}
                         onChange={(e) => onStrokeGapChange(parseFloat(e.target.value))}
                       />
-                      <span className="swiss-slider-hint">{PARAM_LABELS.strokeGap.hint}</span>
+                      <SliderHint hint={PARAM_LABELS.strokeGap.hint} />
                     </div>
                   )}
 
@@ -399,7 +393,7 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
                         value={speckSize}
                         onChange={(e) => onSpeckSizeChange(parseFloat(e.target.value))}
                       />
-                      <span className="swiss-slider-hint">{PARAM_LABELS.speckSize.hint}</span>
+                      <SliderHint hint={PARAM_LABELS.speckSize.hint} />
                     </div>
                   )}
 
@@ -426,7 +420,7 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
               value={blendRatio}
               onChange={(e) => onBlendRatioChange(parseFloat(e.target.value))}
             />
-            <span className="swiss-slider-hint">{PARAM_LABELS.blendRatio.hint}</span>
+            <SliderHint hint={PARAM_LABELS.blendRatio.hint} />
           </div>
         )}
 
@@ -447,7 +441,7 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
                 value={blendWeight}
                 onChange={(e) => onBlendWeightChange(parseFloat(e.target.value))}
               />
-              <span className="swiss-slider-hint">{PARAM_LABELS.blendWeight.hint}</span>
+              <SliderHint hint={PARAM_LABELS.blendWeight.hint} />
             </div>
 
             <div className="swiss-slider-group">
@@ -464,7 +458,7 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
                 value={smoothness}
                 onChange={(e) => onSmoothnessChange(parseInt(e.target.value, 10))}
               />
-              <span className="swiss-slider-hint">{PARAM_LABELS.bitmapSmoothness.hint}</span>
+              <SliderHint hint={PARAM_LABELS.bitmapSmoothness.hint} />
             </div>
 
             <div className="swiss-slider-group">
@@ -481,7 +475,7 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
                 value={thresholdVal}
                 onChange={(e) => onThresholdValChange(parseInt(e.target.value, 10))}
               />
-              <span className="swiss-slider-hint">{PARAM_LABELS.thresholdVal.hint}</span>
+              <SliderHint hint={PARAM_LABELS.thresholdVal.hint} />
             </div>
           </>
         )}

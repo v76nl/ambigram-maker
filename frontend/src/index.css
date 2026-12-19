@@ -356,6 +356,37 @@ body {
   margin-top: 0.1rem;
 }
 
+.slider-hint {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem 0.6rem;
+  margin-top: 0.15rem;
+  word-break: auto-phrase;
+  font-size: 0.68rem;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.slider-hint-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+}
+
+.slider-hint-side.increase {
+  padding-left: 0.6rem;
+  border-left: 1px solid var(--border-subtle);
+}
+
+.slider-hint-direction {
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.slider-hint-note {
+  grid-column: 1 / -1;
+}
+
 /* Dual Range Slider (1つのUIで最小・最大を操作) */
 .dual-range-slider {
   position: relative;
