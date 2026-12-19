@@ -34,17 +34,17 @@ describe("useAmbigramParams warp method", () => {
 describe("useAmbigramParams speck size", () => {
   it("follows the default of the thinning method", () => {
     const { result } = renderHook(() => useAmbigramParams());
-    expect(result.current.params.speckSize).toBe(0);
-    act(() => result.current.setThinningMethod("morphological"));
     expect(result.current.params.speckSize).toBe(0.7);
     act(() => result.current.setThinningMethod("zhang_suen"));
     expect(result.current.params.speckSize).toBe(0);
+    act(() => result.current.setThinningMethod("morphological"));
+    expect(result.current.params.speckSize).toBe(0.7);
   });
 
   it("keeps a manually adjusted value when the thinning method changes", () => {
     const { result } = renderHook(() => useAmbigramParams());
     act(() => result.current.setSpeckSize(1.2));
-    act(() => result.current.setThinningMethod("morphological"));
+    act(() => result.current.setThinningMethod("zhang_suen"));
     expect(result.current.params.speckSize).toBe(1.2);
   });
 
@@ -62,13 +62,14 @@ describe("useAmbigramParams speck size", () => {
 });
 
 describe("useAmbigramParams thinning method", () => {
-  it("uses Zhang-Suen for new work", () => {
+  it("uses the morphological skeleton for new work", () => {
     const { result } = renderHook(() => useAmbigramParams());
-    expect(result.current.params.thinningMethod).toBe("zhang_suen");
+    expect(result.current.params.thinningMethod).toBe("morphological");
   });
 
   it("restores old configs without a thinning method with the previous method", () => {
     const { result } = renderHook(() => useAmbigramParams());
+    act(() => result.current.setThinningMethod("zhang_suen"));
     act(() => result.current.applyImportedConfig(config({})));
     expect(result.current.params.thinningMethod).toBe("morphological");
   });

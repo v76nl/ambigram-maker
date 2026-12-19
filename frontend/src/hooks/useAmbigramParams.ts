@@ -43,9 +43,9 @@ export function useAmbigramParams() {
   const [brushStyle, setBrushStyle] = useState<"calligraphic" | "uniform">("calligraphic");
   const [strokeModulation, setStrokeModulation] = useState<boolean>(true);
   // 記録がない保存済み設定は、点を取り除かずに復元する
-  const [speckSize, setSpeckSize] = useState<number>(DEFAULT_SPECK_SIZE.zhang_suen);
-  // 新規の生成は Zhang-Suen。方式の記録がない保存済み設定は従来方式で復元する
-  const [thinningMethod, setThinningMethod] = useState<ThinningMethod>("zhang_suen");
+  const [speckSize, setSpeckSize] = useState<number>(DEFAULT_SPECK_SIZE.morphological);
+  // Zhang-Suen は別々の画がつながって網目のように見えやすいため、初期値は従来方式とする
+  const [thinningMethod, setThinningMethod] = useState<ThinningMethod>("morphological");
   const [diffBlend, setDiffBlend] = useState<number>(0.35);
   const [preBold, setPreBold] = useState<number>(4);
   const [snapStrength, setSnapStrength] = useState<number>(0.75);

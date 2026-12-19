@@ -30,7 +30,7 @@ export const PARAM_LABELS = {
     title: "細線化の方式",
     zhang_suen: "Zhang-Suen",
     morphological: "従来",
-    zhang_suenHint: "線のつながりを保って細くします。線の先の枝分かれや切れ目が少なくなります",
+    zhang_suenHint: "線のつながりを保って細くします。線の先の枝分かれは減りますが、画どうしがつながって見えることがあります",
     morphologicalHint: "交差部に切れ目が入り、かすれた筆のようになります。以前の作品と同じ結果になります",
   },
   speckSize: {
