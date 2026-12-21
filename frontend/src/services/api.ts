@@ -90,6 +90,7 @@ export interface GenerateParams {
   strokeThickness?: number;
   brushStyle?: "calligraphic" | "uniform";
   brushAngle?: BrushAngle;
+  strokeTaper?: number; // 画の両端を細くする強さ (0〜1)
   strokeModulation?: boolean;
   speckSize?: number; // 取り除く点の、中心線の長さの上限 (線幅に対する倍率)
   enableSnap?: boolean;
@@ -291,6 +292,7 @@ function toGenerateBody(params: GenerateParams) {
     stroke_thickness: params.strokeThickness,
     brush_style: params.brushStyle,
     brush_angle: params.brushAngle,
+    stroke_taper: params.strokeTaper,
     stroke_modulation: params.strokeModulation,
     speck_size: params.speckSize,
     enable_snap: params.enableSnap,
@@ -364,6 +366,7 @@ export async function compareThinning(
       stroke_thickness: params.strokeThickness,
       brush_style: params.brushStyle,
       brush_angle: params.brushAngle,
+      stroke_taper: params.strokeTaper,
       stroke_modulation: params.strokeModulation,
       enable_snap: params.enableSnap,
       snap_strength: params.snapStrength,

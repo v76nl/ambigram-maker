@@ -12,6 +12,7 @@ export interface AmbigramParams {
   strokeThickness: number;
   brushStyle: "calligraphic" | "uniform";
   brushAngle: BrushAngle;
+  strokeTaper: number;
   strokeModulation: boolean;
   speckSize: number;
   thinningMethod: ThinningMethod;
@@ -53,6 +54,7 @@ export function useAmbigramParams() {
   const [brushStyle, setBrushStyle] = useState<"calligraphic" | "uniform">("calligraphic");
   // 新規の生成は右下がり。角度の記録がない保存済み設定は、以前の右上がりで復元する
   const [brushAngle, setBrushAngle] = useState<BrushAngle>(135);
+  const [strokeTaper, setStrokeTaper] = useState<number>(0);
   const [strokeModulation, setStrokeModulation] = useState<boolean>(true);
   // 記録がない保存済み設定は、点を取り除かずに復元する
   const [speckSize, setSpeckSize] = useState<number>(DEFAULT_SPECK_SIZE.morphological);
@@ -88,6 +90,7 @@ export function useAmbigramParams() {
     if (p.strokeThickness !== undefined) setStrokeThickness(p.strokeThickness);
     if (p.brushStyle) setBrushStyle(p.brushStyle);
     setBrushAngle(p.brushAngle ?? 45);
+    setStrokeTaper(p.strokeTaper ?? 0);
     if (p.strokeModulation !== undefined) setStrokeModulation(p.strokeModulation);
     setSpeckSize(p.speckSize ?? 0);
     setThinningMethod(p.thinningMethod ?? "morphological");
@@ -110,6 +113,7 @@ export function useAmbigramParams() {
       strokeThickness,
       brushStyle,
       brushAngle,
+      strokeTaper,
       strokeModulation,
       speckSize,
       thinningMethod,
@@ -131,6 +135,7 @@ export function useAmbigramParams() {
       strokeThickness,
       brushStyle,
       brushAngle,
+      strokeTaper,
       strokeModulation,
       speckSize,
       thinningMethod,
@@ -155,6 +160,7 @@ export function useAmbigramParams() {
     setStrokeThickness,
     setBrushStyle,
     setBrushAngle,
+    setStrokeTaper,
     setStrokeModulation,
     setSpeckSize,
     setThinningMethod: changeThinningMethod,

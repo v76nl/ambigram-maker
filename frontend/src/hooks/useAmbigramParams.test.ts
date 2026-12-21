@@ -85,3 +85,14 @@ describe("useAmbigramParams brush angle", () => {
     expect(result.current.params.brushAngle).toBe(135);
   });
 });
+
+describe("useAmbigramParams stroke taper", () => {
+  it("初期値は細くしない。記録のない保存済み設定を読み込むと0に戻る", () => {
+    const { result } = renderHook(() => useAmbigramParams());
+    expect(result.current.params.strokeTaper).toBe(0);
+    act(() => result.current.applyImportedConfig(config({ strokeTaper: 0.7 })));
+    expect(result.current.params.strokeTaper).toBe(0.7);
+    act(() => result.current.applyImportedConfig(config({})));
+    expect(result.current.params.strokeTaper).toBe(0);
+  });
+});

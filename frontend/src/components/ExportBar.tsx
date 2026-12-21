@@ -18,6 +18,7 @@ interface ExportBarProps {
   preBold?: number;
   brushStyle?: "calligraphic" | "uniform";
   brushAngle?: BrushAngle;
+  strokeTaper?: number;
   strokeModulation?: boolean;
   speckSize?: number;
   thinningMethod?: ThinningMethod;
@@ -48,6 +49,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
   preBold = 4,
   brushStyle = "calligraphic",
   brushAngle,
+  strokeTaper = 0,
   strokeModulation = true,
   speckSize = 0,
   thinningMethod = "morphological",
@@ -172,6 +174,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
       engineParams.pre_bold = preBold;
       engineParams.brush_style = brushStyle;
       if (brushStyle === "calligraphic") engineParams.brush_angle = brushAngle;
+      engineParams.stroke_taper = strokeTaper;
       engineParams.stroke_modulation = strokeModulation;
       engineParams.speck_size = speckSize;
       engineParams.thinning_method = thinningMethod;
