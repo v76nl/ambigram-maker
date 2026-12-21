@@ -1,9 +1,11 @@
+import base64
 import json
 import logging
 import sys
 import threading
 import time
 from typing import Any, Optional
+import cv2
 import numpy as np
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -62,12 +64,6 @@ class EvalOffsetsRequest(BaseModel):
     font: Optional[str] = "zen_maru"
     offsets: list[list[int]]
 
-class ReadabilityRequest(BaseModel):
-    word: str
-    font: Optional[str] = "zen_maru"
-    custom_offsets: Optional[list[list[int]]] = None
-    engine: Optional[str] = "skeleton"
-
 class GenerateRequest(BaseModel):
     word: str
     engine: str = "all"  # "vector", "morphology", "skeleton", "bitmap", "gemini", "all"
@@ -114,6 +110,11 @@ class ThinningVariant(BaseModel):
 class CompareThinningRequest(GenerateRequest):
     variants: list[ThinningVariant] = Field(min_length=1, max_length=3)
 
+
+class ReadabilityRequest(GenerateRequest):
+    """生成と同じ設定を受け取り、その完成品を評価する"""
+    engine: str = "skeleton"  # "skeleton" または "morphology"
+
 @app.get("/api/health")
 def health_check():
     return {"status": "ok", "message": "Ambigram Maker API is running"}
@@ -148,77 +149,6 @@ def evaluate_word_fonts(word: str = Query(...)):
         "best_font_id": font_eval["best_font_id"],
         "best_font_name": font_eval["best_font_name"],
         "font_scores": font_eval["font_scores"],
-    }
-
-# 可読性評価用スロット画像のインメモリキャッシュ (最大256件)
-_readability_slot_cache: dict[tuple[str, str, str, tuple[int, int]], np.ndarray] = {}
-
-
-@app.post("/api/evaluate-readability")
-def evaluate_readability(req: ReadabilityRequest):
-    """
-    魏・山口 (2023) および 井上・高橋 (2020) に基づく客観的文字認識・可読性評価
-    各文字スロットについて正反両方向の認識確率と調和平均スコアを算出
-    """
-    cancel_event = gen_manager.start_readability()
-    word = req.word.strip()
-    if not word:
-        raise HTTPException(status_code=400, detail="単語を指定してください")
-    
-    eval_res = finder.evaluate_word(word)
-    target_word = eval_res.get("target_text") or word
-    n = len(target_word)
-    if n == 0:
-        return {"word": word, "overall_readability": 0.0, "slots": []}
-
-    half_len = (n + 1) // 2
-    font_id = req.font or "zen_maru"
-    font_path = font_manager.get_font_path(font_id)
-    offsets = req.custom_offsets or [[0, 0]] * half_len
-
-    slot_evaluations = []
-    harmonic_scores = []
-
-    for i in range(half_len):
-        if cancel_event.is_set():
-            logger.info(f"  [可読性評価中断] 新規割り込みのため '{word}' の評価を即座に中止しました")
-            return {"word": word, "overall_readability": None, "slots": [], "cancelled": True}
-
-        c1 = target_word[i]
-        c2 = target_word[n - 1 - i]
-        shift = tuple(offsets[i]) if i < len(offsets) else (0, 0)
-        cache_key = (c1, c2, str(font_path), shift)
-
-        # キャッシュ済みなら再計算を完全スキップ
-        if cache_key in _readability_slot_cache:
-            slot_img = _readability_slot_cache[cache_key]
-        else:
-            # ONNXモデルの入力解像度 (128x128) に合わせて高速生成 (256比で約3倍高速)
-            slot_img = skeleton_engine.generate_slot(
-                c1, c2, size=128, font_path=font_path, shift=shift,
-                brush_style="calligraphic", stroke_modulation=True, enable_snap=True
-            )
-            if len(_readability_slot_cache) > 256:
-                _readability_slot_cache.clear()
-            _readability_slot_cache[cache_key] = slot_img
-
-        eval_slot = char_recognizer.evaluate_ambigram_slot(slot_img, c1, c2)
-        eval_slot["slot_index"] = i
-        slot_evaluations.append(eval_slot)
-        if eval_slot.get("harmonic_readability") is not None:
-            harmonic_scores.append(eval_slot["harmonic_readability"])
-
-    overall_readability: Optional[float] = (
-        round(float(np.mean(harmonic_scores)), 4) if harmonic_scores else None
-    )
-
-    return {
-        "word": word,
-        "target_text": target_word,
-        "font_id": font_id,
-        "overall_readability": overall_readability,
-        "slots": slot_evaluations,
-        "model_type": char_recognizer.model_type,
     }
 
 @app.get("/api/words/stream")
@@ -374,6 +304,85 @@ def _generate_skeleton(
     )
 
 
+def _generate_morphology(req: GenerateRequest, target_word: str, cancel_event: threading.Event) -> dict[str, Any]:
+    """リクエストの設定で論理積＋膨張を実行する。省略された項目は互換性のための既定値で補う"""
+    snap_val = req.snap_strength if req.snap_strength is not None else 0.75
+    if req.enable_snap is False:
+        snap_val = 0.0
+
+    return morphology_engine.generate(
+        target_word,
+        dilation_size=req.dilation_size or 11,
+        smoothness=req.smoothness or 7,
+        diff_blend=req.diff_blend if req.diff_blend is not None else 0.35,
+        pre_bold=req.pre_bold if req.pre_bold is not None else 4,
+        enable_snap=(snap_val > 0.0),
+        snap_strength=snap_val,
+        warp_method=normalize_warp_method(req.warp_method),
+        font_id=req.font or "auto",
+        custom_offsets=req.custom_offsets,
+        cancel_event=cancel_event,
+    )
+
+
+def _split_slots(data_uri: str, count: int) -> list[np.ndarray]:
+    """完成品のPNGから、先頭の count 文字分の枠を切り出す (0: 背景, 255: 文字)"""
+    png = np.frombuffer(base64.b64decode(data_uri.split(",", 1)[1]), dtype=np.uint8)
+    ink = cv2.bitwise_not(cv2.imdecode(png, cv2.IMREAD_GRAYSCALE))
+    # 枠は正方形で、周囲に1辺の15%の余白が付いている
+    size = next(s for s in range(ink.shape[0], 0, -1) if s + 2 * int(s * 0.15) == ink.shape[0])
+    pad = int(size * 0.15)
+    return [ink[pad:pad + size, pad + size * i:pad + size * (i + 1)] for i in range(count)]
+
+
+@app.post("/api/evaluate-readability")
+def evaluate_readability(req: ReadabilityRequest):
+    """
+    指定した設定の完成品を文字認識モデルに読ませ、正反両方向の認識確率と順位を返す (魏・山口 2023 §2.2)
+    モデルはアンビグラムのような字形を学習していないため、読みやすさの根拠ではなく参考値として扱う
+    """
+    word = req.word.strip()
+    if not word:
+        raise HTTPException(status_code=400, detail="単語を指定してください")
+    if req.engine not in ("skeleton", "morphology"):
+        raise HTTPException(status_code=400, detail=f"評価できない手法です: {req.engine}")
+    try:
+        normalize_warp_method(req.warp_method)
+        normalize_thinning_method(req.thinning_method)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    cancel_event = gen_manager.start_readability()
+    target_word = finder.evaluate_word(word).get("target_text") or word
+    n = len(target_word)
+    half_len = (n + 1) // 2
+    if req.engine == "skeleton":
+        result = _generate_skeleton(req, target_word, cancel_event, include_steps=False)
+    else:
+        result = _generate_morphology(req, target_word, cancel_event)
+    cancelled = {"word": word, "overall_readability": None, "slots": [], "cancelled": True}
+    if result.get("cancelled"):
+        return cancelled
+
+    slot_evaluations = []
+    for i, slot_img in enumerate(_split_slots(result["data"], half_len)):
+        if cancel_event.is_set():
+            return cancelled
+        evaluation = char_recognizer.evaluate_ambigram_slot(slot_img, target_word[i], target_word[n - 1 - i])
+        evaluation["slot_index"] = i
+        slot_evaluations.append(evaluation)
+
+    harmonic_scores = [e["harmonic_readability"] for e in slot_evaluations if e["harmonic_readability"] is not None]
+    return {
+        "word": word,
+        "target_text": target_word,
+        "font_id": result["details"]["selected_font_id"],
+        "overall_readability": round(float(np.mean(harmonic_scores)), 4) if harmonic_scores else None,
+        "slots": slot_evaluations,
+        "model_type": char_recognizer.model_type,
+    }
+
+
 def _mark_generating():
     with gen_manager.generating():
         yield
@@ -455,23 +464,7 @@ def generate_ambigram(req: GenerateRequest):
             f"  [手法A: 論理積＋膨張] 実行中 (膨張={req.dilation_size}px, 平滑={req.smoothness}px, "
             f"異文字保持={req.diff_blend}, 事前太らせ={req.pre_bold}px, シフト={req.custom_offsets})..."
         )
-        snap_val = req.snap_strength if req.snap_strength is not None else 0.75
-        if req.enable_snap is False:
-            snap_val = 0.0
-
-        results["morphology"] = morphology_engine.generate(
-            target_word,
-            dilation_size=req.dilation_size or 11,
-            smoothness=req.smoothness or 7,
-            diff_blend=req.diff_blend if req.diff_blend is not None else 0.35,
-            pre_bold=req.pre_bold if req.pre_bold is not None else 4,
-            enable_snap=(snap_val > 0.0),
-            snap_strength=snap_val,
-            warp_method=warp_method,
-            font_id=font_id,
-            custom_offsets=req.custom_offsets,
-            cancel_event=cancel_event,
-        )
+        results["morphology"] = _generate_morphology(req, target_word, cancel_event)
         logger.info(f"  [手法A: 論理積＋膨張] 完了 ({time.time() - te:.3f}s)")
 
     if req.engine in ("skeleton", "all"):

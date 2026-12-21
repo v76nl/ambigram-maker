@@ -68,6 +68,37 @@ def test_api_evaluate_readability():
     assert first_slot["status"] in ("perfect", "partial", "poor", "unsupported")
 
 
+def test_api_evaluate_readability_reads_the_finished_image(monkeypatch):
+    """モデルに渡す絵は、同じ設定で生成した完成品そのものになる"""
+    import app as app_module
+
+    seen = []
+    monkeypatch.setattr(
+        app_module.char_recognizer, "evaluate_ambigram_slot",
+        lambda img, c1, c2: seen.append((img, c1, c2)) or {"harmonic_readability": None},
+    )
+    common = {"word": "日曜日", "font": "shippori", "warp_method": "tps"}
+    for settings in ({"stroke_thickness": 9}, {"stroke_thickness": 25, "thinning_method": "zhang_suen"}):
+        assert client.post("/api/evaluate-readability", json={**common, **settings}).status_code == 200
+    thin, thick = seen[:2], seen[2:]
+    assert [pair for _, *pair in thin] == [["日", "日"], ["曜", "曜"]]
+    expected = app_module.skeleton_engine.generate(
+        "日曜日", font_id="shippori", warp_method="tps", stroke_thickness=9, include_steps=False
+    )
+    offsets = expected["details"]["selected_offsets"]
+    slot = app_module.skeleton_engine.generate_slot(
+        "曜", "曜", font_path=app_module.font_manager.get_font_path("shippori"), shift=tuple(offsets[1]),
+        warp_method="tps", stroke_thickness=9,
+    )
+    assert ((thin[1][0] > 0) == (slot > 0)).all()
+    assert (thick[1][0] > 0).sum() > (thin[1][0] > 0).sum()
+
+
+def test_api_evaluate_readability_rejects_other_engines():
+    res = client.post("/api/evaluate-readability", json={"word": "長寿", "engine": "vector"})
+    assert res.status_code == 400
+
+
 def test_api_compare_thinning_matches_generate():
     """並べて見せる絵は、その方式を選んで生成した完成品と同じになる"""
     common = {"word": "長寿", "font": "zen_maru", "warp_method": "tps"}
