@@ -1,6 +1,6 @@
 import React, { useState, useRef } from "react";
 import { Download, FileCode, FileImage, FileJson, CheckSquare, Square, Info, Upload } from "lucide-react";
-import type { WordItem, EngineResult, ReadabilityResponse, ThinningMethod, WarpMethod } from "../services/api";
+import type { BrushAngle, WordItem, EngineResult, ReadabilityResponse, ThinningMethod, WarpMethod } from "../services/api";
 
 interface ExportBarProps {
   wordItem: WordItem | null;
@@ -17,6 +17,7 @@ interface ExportBarProps {
   diffBlend?: number;
   preBold?: number;
   brushStyle?: "calligraphic" | "uniform";
+  brushAngle?: BrushAngle;
   strokeModulation?: boolean;
   speckSize?: number;
   thinningMethod?: ThinningMethod;
@@ -46,6 +47,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
   diffBlend = 0.35,
   preBold = 4,
   brushStyle = "calligraphic",
+  brushAngle,
   strokeModulation = true,
   speckSize = 0,
   thinningMethod = "morphological",
@@ -169,6 +171,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
       engineParams.diff_blend = diffBlend;
       engineParams.pre_bold = preBold;
       engineParams.brush_style = brushStyle;
+      if (brushStyle === "calligraphic") engineParams.brush_angle = brushAngle;
       engineParams.stroke_modulation = strokeModulation;
       engineParams.speck_size = speckSize;
       engineParams.thinning_method = thinningMethod;
