@@ -31,6 +31,7 @@ from generators.skeleton_engine import (  # noqa: E402
     SkeletonAmbigramEngine,
 )
 from generators.snap_warper import snap_warper  # noqa: E402
+from generators.stroke_taper import draw_tapered_strokes  # noqa: E402
 from generators.thinning import DEFAULT_STROKE_GAP, extract_centerline, normalize_thinning_method  # noqa: E402
 
 W, H, FPS = 1920, 1080, 30
@@ -54,6 +55,7 @@ DIFF_BLEND = sp["diff_blend"]
 PRE_BOLD = sp["pre_bold"]
 BRUSH_STYLE = sp["brush_style"]
 BRUSH_ANGLE = sp.get("brush_angle") or LEGACY_BRUSH_ANGLE
+STROKE_TAPER = sp.get("stroke_taper", 0.0)
 SNAP = sp.get("snap_strength", 0.75) if sp.get("enable_snap", True) else 0.0
 SPECK_SIZE = sp.get("speck_size", 0.0)
 THINNING_METHOD = normalize_thinning_method(sp.get("thinning_method"))
@@ -154,7 +156,11 @@ class Slot:
 
     def brushed(self, t):
         canvas = np.zeros((SIZE, SIZE), np.uint8)
-        for y, x, r in self.pts:
+        if STROKE_TAPER > 0:
+            common = self.dc if self.max_dc > 0 else 0.5
+            radius = max(2, STROKE // 2) * (0.65 + 0.70 * common) * np.ones((SIZE, SIZE))
+            canvas = draw_tapered_strokes(self.skel, radius * t, STROKE, STROKE_TAPER, BRUSH_STYLE, BRUSH_ANGLE)
+        for y, x, r in [] if STROKE_TAPER > 0 else self.pts:
             if BRUSH_STYLE != "calligraphic":
                 cv2.circle(canvas, (int(x), int(y)), r if t >= 1 else max(1, int(round(r * t))), 255, -1)
                 continue
@@ -485,7 +491,7 @@ proc.wait()
 # 検算: 最後の絵がエンジンの出力と一致するか
 res = engine.generate(
     WORD, font_id=FONT_ID, custom_offsets=[list(o) for o in OFFSETS], stroke_thickness=STROKE,
-    diff_blend=DIFF_BLEND, pre_bold=PRE_BOLD, brush_style=BRUSH_STYLE, brush_angle=BRUSH_ANGLE,
+    diff_blend=DIFF_BLEND, pre_bold=PRE_BOLD, brush_style=BRUSH_STYLE, brush_angle=BRUSH_ANGLE, stroke_taper=STROKE_TAPER,
     stroke_modulation=sp["stroke_modulation"], snap_strength=SNAP, warp_method="tps", centerline_threshold=None,
     speck_size=SPECK_SIZE, thinning_method=THINNING_METHOD, stroke_gap=STROKE_GAP,
 )
