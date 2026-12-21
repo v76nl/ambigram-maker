@@ -41,6 +41,12 @@ describe("parseAmbigramConfig", () => {
     expect(parseAmbigramConfig(exported({})).parameters.thinningMethod).toBeUndefined();
   });
 
+  it("reads the brush angle and ignores unknown ones", () => {
+    expect(parseAmbigramConfig(exported({ brush_angle: 135 })).parameters.brushAngle).toBe(135);
+    expect(parseAmbigramConfig(exported({ brush_angle: 90 })).parameters.brushAngle).toBeUndefined();
+    expect(parseAmbigramConfig(exported({})).parameters.brushAngle).toBeUndefined();
+  });
+
   it("ignores unknown warp methods", () => {
     const config = parseAmbigramConfig(exported({ warp_method: "unknown" }));
     expect(config.parameters.warpMethod).toBeUndefined();

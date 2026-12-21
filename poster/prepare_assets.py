@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from generators.font_manager import font_manager  # noqa: E402
-from generators.skeleton_engine import SkeletonAmbigramEngine  # noqa: E402
+from generators.skeleton_engine import LEGACY_BRUSH_ANGLE, SkeletonAmbigramEngine  # noqa: E402
 from generators.snap_warper import snap_warper  # noqa: E402
 from generators.thinning import DEFAULT_STROKE_GAP  # noqa: E402
 
@@ -94,6 +94,7 @@ def saved_params(word: str) -> dict:
         "diff_blend": p["diff_blend"],
         "pre_bold": p["pre_bold"],
         "brush_style": p["brush_style"],
+        "brush_angle": p.get("brush_angle") or LEGACY_BRUSH_ANGLE,
         "stroke_modulation": p["stroke_modulation"],
         "snap_strength": p.get("snap_strength", 0.75),
         "speck_size": p.get("speck_size", 0.0),
@@ -114,7 +115,7 @@ def pipeline_layers(word: str) -> dict[str, np.ndarray]:
             word[i], word[n - 1 - i], size=512,
             stroke_thickness=params["stroke_thickness"], diff_blend=params["diff_blend"],
             pre_bold=params["pre_bold"], font_path=font_path, shift=params["offsets"][i],
-            brush_style=params["brush_style"], stroke_modulation=params["stroke_modulation"],
+            brush_style=params["brush_style"], brush_angle=params["brush_angle"], stroke_modulation=params["stroke_modulation"],
             enable_snap=True, snap_strength=params["snap_strength"],
             return_intermediates=True, warp_method="tps", speck_size=params["speck_size"],
             thinning_method=params["thinning_method"], stroke_gap=params["stroke_gap"],

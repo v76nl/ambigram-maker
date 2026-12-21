@@ -1,6 +1,6 @@
 import React from "react";
 import { RefreshCw } from "lucide-react";
-import type { EngineResult, FontMeta, ThinningMethod, WarpMethod } from "../services/api";
+import type { BrushAngle, EngineResult, FontMeta, ThinningMethod, WarpMethod } from "../services/api";
 import { SliderHint } from "./SliderHint";
 import { PARAM_LABELS } from "../constants/labels";
 
@@ -26,6 +26,8 @@ interface EngineCompareProps {
   preBold?: number;
   onPreBoldChange?: (val: number) => void;
   brushStyle?: "calligraphic" | "uniform";
+  brushAngle?: BrushAngle;
+  onBrushAngleChange?: (angle: BrushAngle) => void;
   onBrushStyleChange?: (val: "calligraphic" | "uniform") => void;
   strokeModulation?: boolean;
   onStrokeModulationChange?: (val: boolean) => void;
@@ -67,6 +69,8 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
   preBold = 4,
   onPreBoldChange,
   brushStyle = "calligraphic",
+  brushAngle = 135,
+  onBrushAngleChange,
   onBrushStyleChange,
   strokeModulation = true,
   onStrokeModulationChange,
@@ -315,6 +319,30 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
                           {PARAM_LABELS.brushStyle.uniform}
                         </button>
                       </div>
+                    </div>
+                  )}
+
+                  {onBrushAngleChange && brushStyle === "calligraphic" && (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem", marginTop: "0.3rem" }}>
+                      <span id="brush-angle-label" style={{ fontSize: "0.74rem", fontWeight: 500, color: "var(--text-secondary)" }}>
+                        {PARAM_LABELS.brushAngle.title}
+                      </span>
+                      <div className="swiss-segmented" role="radiogroup" aria-labelledby="brush-angle-label" style={{ display: "flex", width: "100%" }}>
+                        {([135, 45] as const).map((angle) => (
+                          <button
+                            key={angle}
+                            type="button"
+                            role="radio"
+                            aria-checked={brushAngle === angle}
+                            className={`swiss-segmented-btn ${brushAngle === angle ? "active" : ""}`}
+                            onClick={() => onBrushAngleChange(angle)}
+                            style={{ flex: 1, padding: "0.3rem 0.2rem", fontSize: "0.72rem" }}
+                          >
+                            {PARAM_LABELS.brushAngle[angle]}
+                          </button>
+                        ))}
+                      </div>
+                      <span className="swiss-slider-hint">{PARAM_LABELS.brushAngle.hint[brushAngle]}</span>
                     </div>
                   )}
 

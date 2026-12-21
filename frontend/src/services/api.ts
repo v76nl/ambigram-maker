@@ -75,6 +75,9 @@ export interface WordFontsEval {
 export type WarpMethod = "gaussian" | "tps";
 export type ThinningMethod = "morphological" | "zhang_suen" | "separated";
 
+/** 毛筆の筆先の角度。135: 右下がり / 45: 右上がり (以前の作品の向き) */
+export type BrushAngle = 135 | 45;
+
 export interface GenerateParams {
   word: string;
   engine?: "vector" | "morphology" | "skeleton" | "bitmap" | "gemini" | "all";
@@ -86,6 +89,7 @@ export interface GenerateParams {
   dilationSize?: number;
   strokeThickness?: number;
   brushStyle?: "calligraphic" | "uniform";
+  brushAngle?: BrushAngle;
   strokeModulation?: boolean;
   speckSize?: number; // 取り除く点の、中心線の長さの上限 (線幅に対する倍率)
   enableSnap?: boolean;
@@ -286,6 +290,7 @@ function toGenerateBody(params: GenerateParams) {
     dilation_size: params.dilationSize,
     stroke_thickness: params.strokeThickness,
     brush_style: params.brushStyle,
+    brush_angle: params.brushAngle,
     stroke_modulation: params.strokeModulation,
     speck_size: params.speckSize,
     enable_snap: params.enableSnap,
@@ -358,6 +363,7 @@ export async function compareThinning(
       custom_offsets: params.customOffsets,
       stroke_thickness: params.strokeThickness,
       brush_style: params.brushStyle,
+      brush_angle: params.brushAngle,
       stroke_modulation: params.strokeModulation,
       enable_snap: params.enableSnap,
       snap_strength: params.snapStrength,

@@ -1,4 +1,4 @@
-import type { ThinningMethod, WarpMethod } from "../services/api";
+import type { BrushAngle, ThinningMethod, WarpMethod } from "../services/api";
 
 export interface ParsedAmbigramConfig {
   word: string;
@@ -11,6 +11,7 @@ export interface ParsedAmbigramConfig {
     diffBlend?: number;
     preBold?: number;
     brushStyle?: "calligraphic" | "uniform";
+    brushAngle?: BrushAngle;
     strokeModulation?: boolean;
     speckSize?: number;
     enableSnap?: boolean;
@@ -93,6 +94,10 @@ export function parseAmbigramConfig(data: any): ParsedAmbigramConfig {
   }
   if (rawParams.brush_style || rawParams.brushStyle) {
     params.brushStyle = (rawParams.brush_style ?? rawParams.brushStyle) as "calligraphic" | "uniform";
+  }
+  const rawAngle = rawParams.brush_angle ?? rawParams.brushAngle;
+  if (rawAngle === 135 || rawAngle === 45) {
+    params.brushAngle = rawAngle;
   }
   if (rawParams.stroke_modulation !== undefined || rawParams.strokeModulation !== undefined) {
     params.strokeModulation = Boolean(rawParams.stroke_modulation ?? rawParams.strokeModulation);

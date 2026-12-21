@@ -74,3 +74,14 @@ describe("useAmbigramParams thinning method", () => {
     expect(result.current.params.thinningMethod).toBe("morphological");
   });
 });
+
+describe("useAmbigramParams brush angle", () => {
+  it("新しい作品は右下がり、記録のない保存済み設定は以前の右上がりにする", () => {
+    const { result } = renderHook(() => useAmbigramParams());
+    expect(result.current.params.brushAngle).toBe(135);
+    act(() => result.current.applyImportedConfig(config({})));
+    expect(result.current.params.brushAngle).toBe(45);
+    act(() => result.current.applyImportedConfig(config({ brushAngle: 135 })));
+    expect(result.current.params.brushAngle).toBe(135);
+  });
+});

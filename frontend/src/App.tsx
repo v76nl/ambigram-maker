@@ -84,6 +84,7 @@ export const App: React.FC = () => {
     setDilationSize,
     setStrokeThickness,
     setBrushStyle,
+    setBrushAngle,
     setStrokeModulation,
     setSpeckSize,
     setThinningMethod,
@@ -138,6 +139,7 @@ export const App: React.FC = () => {
           dilationSize: p.dilationSize,
           strokeThickness: p.strokeThickness,
           brushStyle: p.brushStyle,
+          brushAngle: p.brushAngle,
           strokeModulation: p.strokeModulation,
           speckSize: p.speckSize,
           thinningMethod: p.thinningMethod,
@@ -192,6 +194,7 @@ export const App: React.FC = () => {
             dilationSize: params.dilationSize,
             strokeThickness: params.strokeThickness,
             brushStyle: params.brushStyle,
+            brushAngle: params.brushAngle,
             strokeModulation: params.strokeModulation,
             speckSize: params.speckSize,
             thinningMethod: params.thinningMethod,
@@ -662,6 +665,8 @@ export const App: React.FC = () => {
             preBold={params.preBold}
             onPreBoldChange={setPreBold}
             brushStyle={params.brushStyle}
+            brushAngle={params.brushAngle}
+            onBrushAngleChange={setBrushAngle}
             onBrushStyleChange={setBrushStyle}
             strokeModulation={params.strokeModulation}
             speckSize={params.speckSize}
@@ -702,6 +707,7 @@ export const App: React.FC = () => {
             diffBlend={params.diffBlend}
             preBold={params.preBold}
             brushStyle={params.brushStyle}
+            brushAngle={params.brushAngle}
             strokeModulation={params.strokeModulation}
             speckSize={params.speckSize}
             thinningMethod={params.thinningMethod}

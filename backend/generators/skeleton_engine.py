@@ -23,6 +23,11 @@ from .thinning import (
 CENTERLINE_THRESHOLD_SAME: float = 0.20
 CENTERLINE_THRESHOLD_DIFF: float = 0.15
 
+# 毛筆の筆先の角度 (度)。右向きを0とし、反時計回りに測った楕円の長軸の向き。
+# 135 は毛筆の起筆と同じ右下がり、45 は右上がりで、角度の記録がない以前の作品はすべてこちらで描かれている
+BRUSH_ANGLES = (135, 45)
+LEGACY_BRUSH_ANGLE = 45
+
 # 距離場のキャッシュの件数。1件が数MBあるため少なめにする
 FIELD_CACHE_SIZE = 24
 
@@ -35,7 +40,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
     マルチフォント自動最適化 & 重心微小シフト補正に対応。
     """
     def __init__(self):
-        # スロット画像キャッシュ: (c1, c2, size, stroke_thickness, diff_blend, pre_bold, str(font_path), shift, brush_style, stroke_modulation, enable_snap, snap_strength, return_intermediates, warp_method, centerline_threshold, speck_size, thinning_method, stroke_gap) -> (result, intermediates)
+        # スロット画像キャッシュ: (c1, c2, size, stroke_thickness, diff_blend, pre_bold, str(font_path), shift, brush_style, stroke_modulation, enable_snap, snap_strength, return_intermediates, warp_method, centerline_threshold, speck_size, thinning_method, stroke_gap, brush_angle) -> (result, intermediates)
         self._slot_cache: dict[tuple, Any] = {}
         # 細線化より前の工程 (配置、変形、距離場) の結果。線幅や細線化の方式だけを変えるときに使い回す
         self._field_cache: OrderedDict[tuple, dict[str, np.ndarray]] = OrderedDict()
@@ -215,6 +220,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         speck_size: float = 0.0,
         thinning_method: str = DEFAULT_THINNING_METHOD,
         stroke_gap: float = DEFAULT_STROKE_GAP,
+        brush_angle: int = LEGACY_BRUSH_ANGLE,
     ) -> np.ndarray | tuple[np.ndarray, dict[str, np.ndarray]]:
         """
         1文字スロットにおける平均骨格線の抽出と単一ストローク再描画
@@ -224,7 +230,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         - diff_blend: 異文字ペア時に固有ストローク骨格を残す重み
         - pre_bold: 事前太らせ量 (近接ストローク距離場の吸引力を強化)
         - shift: 重心微小シフト (dx, dy)
-        - brush_style: 'calligraphic' (毛筆楕円ブラシ: 筆先角度135度) または 'uniform' (均一円形)
+        - brush_style: 'calligraphic' (毛筆楕円ブラシ) または 'uniform' (均一円形)
         - stroke_modulation: 井上・高橋(2020)§5に基づくストローク太さ変調 (共通部強調・固有部細線化)
         - enable_snap: 近接ストローク吸引・局所非剛体変形 (gaussian: 従来の平滑化方式 / tps: 薄板スプライン)
         - return_intermediates: 中間ステップ画像（バイカラー、距離場、骨格線等）を辞書で返すか
@@ -233,6 +239,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         - speck_size: 取り除く点の、中心線の長さの上限 (線幅に対する倍率)。0 なら取り除かない
         - thinning_method: 細線化の方式 (morphological: 従来のモルフォロジー骨格 / zhang_suen: 線のつながりを保つ / separated: 交点で弱い線の端を離す)
         - stroke_gap: separated 方式で、弱い線の端を離す長さ (線幅に対する倍率)
+        - brush_angle: 毛筆楕円ブラシの筆先の角度 (135: 右下がり / 45: 右上がり、以前の作品の向き)
         """
         thinning_method = normalize_thinning_method(thinning_method)
         cache_key = (
@@ -241,6 +248,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
             brush_style, stroke_modulation, enable_snap, snap_strength, return_intermediates,
             normalize_warp_method(warp_method), centerline_threshold, speck_size, thinning_method,
             stroke_gap if thinning_method == "separated" else None,
+            brush_angle if brush_style == "calligraphic" else None,
         )
         if cache_key in self._slot_cache:
             cached_val = self._slot_cache[cache_key]
@@ -302,10 +310,10 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
                     r_int = max(2, int(round(r)))
 
                     if brush_style == "calligraphic":
-                        # 石亀ら(1997)・井上ら(2020): 筆先角度135度（-45度）の毛筆楕円ブラシ
+                        # 石亀ら(1997)・井上ら(2020): 筆先を傾けた毛筆楕円ブラシ。画像は下向きが正なので、角度の符号を反転する
                         ax_major = max(3, int(round(r_int * 1.5)))
                         ax_minor = max(2, int(round(r_int * 0.65)))
-                        cv2.ellipse(canvas, (int(x), int(y)), (ax_major, ax_minor), -45, 0, 360, 255, -1)
+                        cv2.ellipse(canvas, (int(x), int(y)), (ax_major, ax_minor), -brush_angle, 0, 360, 255, -1)
                     else:
                         cv2.circle(canvas, (int(x), int(y)), r_int, 255, -1)
             stroked = canvas
@@ -363,6 +371,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         speck_size: float = 0.0,
         thinning_method: str = DEFAULT_THINNING_METHOD,
         stroke_gap: float = DEFAULT_STROKE_GAP,
+        brush_angle: int = LEGACY_BRUSH_ANGLE,
         cancel_event: Any = None,
         include_steps: bool = True,
         **params,
@@ -451,6 +460,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
                 speck_size=speck_size,
                 thinning_method=thinning_method,
                 stroke_gap=stroke_gap,
+                brush_angle=brush_angle,
             )
             slots[i] = slot_img
             slot_intermediates[i] = inter
@@ -508,6 +518,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
                 "diff_blend": diff_blend,
                 "pre_bold": pre_bold,
                 "brush_style": brush_style,
+                "brush_angle": brush_angle if brush_style == "calligraphic" else None,
                 "stroke_modulation": stroke_modulation,
                 "enable_snap": (snap_strength > 0.0),
                 "snap_strength": snap_strength,

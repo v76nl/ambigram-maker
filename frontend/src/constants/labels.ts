@@ -20,8 +20,17 @@ export const PARAM_LABELS = {
   },
   brushStyle: {
     title: "ブラシ描画スタイル (井上・高橋 §5)",
-    calligraphic: "毛筆・楕円筆 (45°)",
+    calligraphic: "毛筆・楕円筆",
     uniform: "均一丸ペン",
+  },
+  brushAngle: {
+    title: "筆の傾き",
+    135: "右下がり",
+    45: "従来 (右上がり)",
+    hint: {
+      135: "毛筆の起筆と同じ向きです。左払いなど、右上がりの線が太くなります",
+      45: "右下がりの線が太くなります。以前の作品と同じ結果になります",
+    },
   },
   strokeModulation: {
     title: "筆致の強弱",

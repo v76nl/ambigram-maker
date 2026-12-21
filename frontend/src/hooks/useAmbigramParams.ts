@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo } from "react";
 import type { ParsedAmbigramConfig } from "../utils/configParser";
-import type { ThinningMethod, WarpMethod } from "../services/api";
+import type { BrushAngle, ThinningMethod, WarpMethod } from "../services/api";
 
 export interface AmbigramParams {
   // ベクター
@@ -11,6 +11,7 @@ export interface AmbigramParams {
   // スケルトン (手法B)
   strokeThickness: number;
   brushStyle: "calligraphic" | "uniform";
+  brushAngle: BrushAngle;
   strokeModulation: boolean;
   speckSize: number;
   thinningMethod: ThinningMethod;
@@ -50,6 +51,8 @@ export function useAmbigramParams() {
   const [dilationSize, setDilationSize] = useState<number>(11);
   const [strokeThickness, setStrokeThickness] = useState<number>(15);
   const [brushStyle, setBrushStyle] = useState<"calligraphic" | "uniform">("calligraphic");
+  // 新規の生成は右下がり。角度の記録がない保存済み設定は、以前の右上がりで復元する
+  const [brushAngle, setBrushAngle] = useState<BrushAngle>(135);
   const [strokeModulation, setStrokeModulation] = useState<boolean>(true);
   // 記録がない保存済み設定は、点を取り除かずに復元する
   const [speckSize, setSpeckSize] = useState<number>(DEFAULT_SPECK_SIZE.morphological);
@@ -84,6 +87,7 @@ export function useAmbigramParams() {
     if (p.dilationSize !== undefined) setDilationSize(p.dilationSize);
     if (p.strokeThickness !== undefined) setStrokeThickness(p.strokeThickness);
     if (p.brushStyle) setBrushStyle(p.brushStyle);
+    setBrushAngle(p.brushAngle ?? 45);
     if (p.strokeModulation !== undefined) setStrokeModulation(p.strokeModulation);
     setSpeckSize(p.speckSize ?? 0);
     setThinningMethod(p.thinningMethod ?? "morphological");
@@ -105,6 +109,7 @@ export function useAmbigramParams() {
       dilationSize,
       strokeThickness,
       brushStyle,
+      brushAngle,
       strokeModulation,
       speckSize,
       thinningMethod,
@@ -125,6 +130,7 @@ export function useAmbigramParams() {
       dilationSize,
       strokeThickness,
       brushStyle,
+      brushAngle,
       strokeModulation,
       speckSize,
       thinningMethod,
@@ -148,6 +154,7 @@ export function useAmbigramParams() {
     setDilationSize,
     setStrokeThickness,
     setBrushStyle,
+    setBrushAngle,
     setStrokeModulation,
     setSpeckSize,
     setThinningMethod: changeThinningMethod,
