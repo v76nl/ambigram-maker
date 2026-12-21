@@ -1,5 +1,6 @@
 import numpy as np
 
+from generators import skeleton_engine
 from generators.skeleton_engine import SkeletonAmbigramEngine
 from generators.morphology_engine import MorphologyAmbigramEngine
 from generators.vector_engine import VectorAmbigramEngine
@@ -108,3 +109,23 @@ def test_skeleton_reuses_field_without_changing_output():
     )
     assert np.array_equal(reused, fresh)
     assert all(np.array_equal(steps[key], fresh_steps[key]) for key in fresh_steps)
+
+
+def test_brush_angle_tilts_the_brush():
+    """135度では筆の長軸が右下がりになり、省略すると以前の右上がりになる"""
+    def slope(**options):
+        # 中心線を1点だけにして、筆の形そのものを描かせる
+        engine = SkeletonAmbigramEngine()
+        dot = np.zeros((256, 256), np.uint8)
+        dot[128, 128] = 255
+        original = skeleton_engine.extract_centerline
+        skeleton_engine.extract_centerline = lambda *args, **kwargs: dot.copy()
+        try:
+            ys, xs = np.nonzero(engine.generate_slot("長", "寿", size=256, stroke_thickness=31, **options))
+        finally:
+            skeleton_engine.extract_centerline = original
+        return np.corrcoef(xs, ys)[0, 1]
+
+    assert slope(brush_angle=135) > 0.3
+    assert slope() < -0.3
+    assert slope(brush_angle=45) == slope()

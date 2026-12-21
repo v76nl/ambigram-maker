@@ -4,7 +4,7 @@ import logging
 import sys
 import threading
 import time
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 import cv2
 import numpy as np
 from fastapi import Depends, FastAPI, HTTPException, Query
@@ -26,7 +26,7 @@ from generators.vector_engine import VectorAmbigramEngine
 from generators.bitmap_engine import BitmapAmbigramEngine
 from generators.gemini_engine import GeminiAmbigramEngine
 from generators.morphology_engine import MorphologyAmbigramEngine
-from generators.skeleton_engine import SkeletonAmbigramEngine
+from generators.skeleton_engine import BRUSH_ANGLES, LEGACY_BRUSH_ANGLE, SkeletonAmbigramEngine
 from generators.font_manager import font_manager
 from generators.snap_warper import normalize_warp_method
 from generators.thinning import DEFAULT_STROKE_GAP, normalize_thinning_method
@@ -78,6 +78,8 @@ class GenerateRequest(BaseModel):
     # 手法B (スケルトン平均化) 用パラメータ
     stroke_thickness: Optional[int] = 15
     brush_style: Optional[str] = "calligraphic"  # "calligraphic" (毛筆楕円ブラシ) または "uniform" (均一円形)
+    # 毛筆楕円ブラシの筆先の角度。135: 右下がり、45: 右上がり。未指定は互換性のため 45
+    brush_angle: Optional[Literal[BRUSH_ANGLES]] = None
     stroke_modulation: Optional[bool] = True  # 井上・高橋(2020)§5に基づくストローク太さ変調
     # 取り除く点の、中心線の長さの上限 (線幅に対する倍率)。未指定は互換性のため 0 (取り除かない)
     speck_size: Optional[float] = Field(default=None, ge=0.0, le=5.0)
@@ -294,6 +296,7 @@ def _generate_skeleton(
         warp_method=normalize_warp_method(req.warp_method),
         font_id=req.font or "auto",
         brush_style=req.brush_style or "calligraphic",
+        brush_angle=req.brush_angle or LEGACY_BRUSH_ANGLE,
         stroke_modulation=req.stroke_modulation if req.stroke_modulation is not None else True,
         speck_size=req.speck_size or 0.0,
         thinning_method=normalize_thinning_method(req.thinning_method),
