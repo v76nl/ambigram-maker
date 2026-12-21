@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import re
 import sys
-from typing import Any, Generator
+from typing import Any, Callable, Generator
 
 if sys.platform == "win32":
     sys.stdout.reconfigure(encoding="utf-8")
@@ -375,12 +375,14 @@ class AmbigramFinder:
         include_katakana: bool = True,
         include_hiragana: bool = True,
         include_phrase: bool = True,
+        before_scoring: Callable[[], None] = lambda: None,
     ) -> Generator[dict[str, Any], None, None]:
         """
         条件に合致する自己対称アンビグラム適性単語を真のスコア降順で探索・ストリーミング配信する。
         - 常用語インデックス (scored_words.json): 全単語から算出した真のスコア降順ランキングを即座に配信
         - デフォルトスコア閾値: 0.75 (高い対称性・可読性を持つ高品質候補に厳選)
         - デフォルト取得件数: 100件 (真のトップ100件を網羅)
+        - before_scoring: 文字ペアの採点 (時間がかかる) の直前に呼ぶ関数。ほかの処理に順番を譲るために使う
         """
         q_clean = query.strip()
         q_h = katakana_to_hiragana(q_clean) if q_clean else ""
@@ -483,6 +485,7 @@ class AmbigramFinder:
                 else:
                     if score >= effective_min_score and target_text not in seen_targets:
                         seen_targets.add(target_text)
+                        before_scoring()
                         yield self._format_word_item(item)
                         yielded_count += 1
                         if yielded_count >= limit:
@@ -495,6 +498,7 @@ class AmbigramFinder:
                     t_text = item.get("target_text") or item.get("word") or ""
                     if t_text not in seen_targets:
                         seen_targets.add(t_text)
+                        before_scoring()
                         yield self._format_word_item(item)
                         yielded_count += 1
                         if yielded_count >= limit:
@@ -584,6 +588,7 @@ class AmbigramFinder:
             if cache_key in self.eval_cache:
                 eval_res = self.eval_cache[cache_key]
             else:
+                before_scoring()
                 eval_res = self.evaluate_word(
                     target_script_text,
                     is_common=is_common,

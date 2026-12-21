@@ -1,4 +1,3 @@
-import asyncio
 import json
 import logging
 import sys
@@ -6,7 +5,7 @@ import threading
 import time
 from typing import Any, Optional
 import numpy as np
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
@@ -223,7 +222,7 @@ def evaluate_readability(req: ReadabilityRequest):
     }
 
 @app.get("/api/words/stream")
-async def stream_words(
+def stream_words(
     min_length: int = Query(2, ge=1, le=10),
     max_length: int = Query(6, ge=1, le=10),
     common_only: bool = Query(True),
@@ -245,7 +244,8 @@ async def stream_words(
         f"常用語={common_only}, 漢字={include_kanji}, カタカナ={include_katakana}, ひらがな={include_hiragana}, フレーズ={include_phrase}"
     )
 
-    async def event_generator():
+    # 探索は重いため、通常のジェネレータにして別スレッドで進める。async にすると、探索中にほかのAPIが応答しなくなる
+    def event_generator():
         count = 0
         try:
             for word_item in finder.stream_search(
@@ -259,14 +259,14 @@ async def stream_words(
                 include_katakana=include_katakana,
                 include_hiragana=include_hiragana,
                 include_phrase=include_phrase,
+                before_scoring=gen_manager.wait_until_idle,
             ):
                 count += 1
                 yield f"data: {json.dumps(word_item, ensure_ascii=False)}\n\n"
-                await asyncio.sleep(0.001)  # イベントループに制御を戻す
+            yield "event: done\ndata: {}\n\n"
         finally:
             elapsed = time.time() - t0
             logger.info(f"単語ストリーミング終了: 送信数={count}件 (所要時間: {elapsed:.3f}s)")
-            yield "event: done\ndata: {}\n\n"
 
     return StreamingResponse(
         event_generator(),
@@ -346,7 +346,9 @@ def eval_offsets(req: EvalOffsetsRequest):
         "offsets": res["offsets"],
     }
 
-def _generate_skeleton(req: GenerateRequest, target_word: str, cancel_event: threading.Event) -> dict[str, Any]:
+def _generate_skeleton(
+    req: GenerateRequest, target_word: str, cancel_event: threading.Event, include_steps: bool = True
+) -> dict[str, Any]:
     """リクエストの設定で骨格平均化を実行する。省略された項目は互換性のための既定値で補う"""
     snap_val = req.snap_strength if req.snap_strength is not None else 0.75
     if req.enable_snap is False:
@@ -368,10 +370,16 @@ def _generate_skeleton(req: GenerateRequest, target_word: str, cancel_event: thr
         stroke_gap=req.stroke_gap if req.stroke_gap is not None else DEFAULT_STROKE_GAP,
         custom_offsets=req.custom_offsets,
         cancel_event=cancel_event,
+        include_steps=include_steps,
     )
 
 
-@app.post("/api/compare-thinning")
+def _mark_generating():
+    with gen_manager.generating():
+        yield
+
+
+@app.post("/api/compare-thinning", dependencies=[Depends(_mark_generating)])
 def compare_thinning(req: CompareThinningRequest):
     """細線化の方式だけを変えた骨格平均化の完成品を、まとめて生成する"""
     if not req.word:
@@ -388,7 +396,9 @@ def compare_thinning(req: CompareThinningRequest):
     target_word = finder.evaluate_word(req.word).get("target_text") or req.word
     items = []
     for variant in req.variants:
-        result = _generate_skeleton(req.model_copy(update=variant.model_dump()), target_word, cancel_event)
+        result = _generate_skeleton(
+            req.model_copy(update=variant.model_dump()), target_word, cancel_event, include_steps=False
+        )
         if cancel_event.is_set():
             return {"word": req.word, "cancelled": True, "items": []}
         items.append({"thinning_method": variant.thinning_method, "data": result["data"]})
@@ -396,7 +406,7 @@ def compare_thinning(req: CompareThinningRequest):
     return {"word": req.word, "cancelled": False, "items": items}
 
 
-@app.post("/api/generate")
+@app.post("/api/generate", dependencies=[Depends(_mark_generating)])
 def generate_ambigram(req: GenerateRequest):
     """指定した単語のアンビグラムを本来の表記（漢字・カタカナ・ひらがな）で生成"""
     if not req.word:

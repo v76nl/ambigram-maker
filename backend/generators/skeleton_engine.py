@@ -1,5 +1,6 @@
 import base64
 import io
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Optional
 import cv2
@@ -22,6 +23,9 @@ from .thinning import (
 CENTERLINE_THRESHOLD_SAME: float = 0.20
 CENTERLINE_THRESHOLD_DIFF: float = 0.15
 
+# 距離場のキャッシュの件数。1件が数MBあるため少なめにする
+FIELD_CACHE_SIZE = 24
+
 class SkeletonAmbigramEngine(BaseAmbigramGenerator):
     """
     手法B: 骨格中心線 (スケルトン) 平均化 Engine
@@ -33,6 +37,8 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
     def __init__(self):
         # スロット画像キャッシュ: (c1, c2, size, stroke_thickness, diff_blend, pre_bold, str(font_path), shift, brush_style, stroke_modulation, enable_snap, snap_strength, return_intermediates, warp_method, centerline_threshold, speck_size, thinning_method, stroke_gap) -> (result, intermediates)
         self._slot_cache: dict[tuple, Any] = {}
+        # 細線化より前の工程 (配置、変形、距離場) の結果。線幅や細線化の方式だけを変えるときに使い回す
+        self._field_cache: OrderedDict[tuple, dict[str, np.ndarray]] = OrderedDict()
 
     def render_glyph_bitmap(self, char: str, size: int = 512, font_path: Optional[Path] = None) -> np.ndarray:
         """指定文字を高解像度ビットマップとしてレンダリング (0: 背景, 255: 文字)"""
@@ -67,59 +73,31 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
 
         return u8
 
-    def generate_slot(
+    def _prepare_field(
         self,
         c1: str,
         c2: str,
-        size: int = 512,
-        stroke_thickness: int = 15,
-        diff_blend: float = 0.35,
-        pre_bold: int = 4,
-        font_path: Optional[Path] = None,
-        shift: tuple[int, int] = (0, 0),
-        brush_style: str = "calligraphic",
-        stroke_modulation: bool = True,
-        enable_snap: bool = True,
-        snap_strength: float = 0.75,
-        return_intermediates: bool = False,
-        warp_method: str = DEFAULT_WARP_METHOD,
-        centerline_threshold: Optional[float] = None,
-        speck_size: float = 0.0,
-        thinning_method: str = DEFAULT_THINNING_METHOD,
-        stroke_gap: float = DEFAULT_STROKE_GAP,
-    ) -> np.ndarray | tuple[np.ndarray, dict[str, np.ndarray]]:
+        size: int,
+        diff_blend: float,
+        pre_bold: int,
+        font_path: Optional[Path],
+        shift: tuple[int, int],
+        enable_snap: bool,
+        snap_strength: float,
+        warp_method: str,
+        centerline_threshold: Optional[float],
+    ) -> dict[str, np.ndarray]:
         """
-        1文字スロットにおける平均骨格線の抽出と単一ストローク再描画
-        - c1: 正位置の文字
-        - c2: 180度反転位置の文字
-        - stroke_thickness: 再描画するストロークの基準線幅 (px)
-        - diff_blend: 異文字ペア時に固有ストローク骨格を残す重み
-        - pre_bold: 事前太らせ量 (近接ストローク距離場の吸引力を強化)
-        - shift: 重心微小シフト (dx, dy)
-        - brush_style: 'calligraphic' (毛筆楕円ブラシ: 筆先角度135度) または 'uniform' (均一円形)
-        - stroke_modulation: 井上・高橋(2020)§5に基づくストローク太さ変調 (共通部強調・固有部細線化)
-        - enable_snap: 近接ストローク吸引・局所非剛体変形 (gaussian: 従来の平滑化方式 / tps: 薄板スプライン)
-        - return_intermediates: 中間ステップ画像（バイカラー、距離場、骨格線等）を辞書で返すか
-        - centerline_threshold: 中心線を取り出す領域の閾値 (距離場の最大値に対する比率)。
-          None なら同じ文字の組は CENTERLINE_THRESHOLD_SAME、違う文字の組は CENTERLINE_THRESHOLD_DIFF
-        - speck_size: 取り除く点の、中心線の長さの上限 (線幅に対する倍率)。0 なら取り除かない
-        - thinning_method: 細線化の方式 (morphological: 従来のモルフォロジー骨格 / zhang_suen: 線のつながりを保つ / separated: 交点で弱い線の端を離す)
-        - stroke_gap: separated 方式で、弱い線の端を離す長さ (線幅に対する倍率)
+        正反の配置から距離場の2値化までを行う。結果はキャッシュを共有するため、呼び出し側で書き換えないこと
+        返り値: 工程の画像 (step1〜step5, region) と、位置合わせ後の文字 (img1, img2_rot)
         """
-        thinning_method = normalize_thinning_method(thinning_method)
         cache_key = (
-            c1, c2, size, stroke_thickness, diff_blend, pre_bold,
-            str(font_path) if font_path else "", shift,
-            brush_style, stroke_modulation, enable_snap, snap_strength, return_intermediates,
-            normalize_warp_method(warp_method), centerline_threshold, speck_size, thinning_method,
-            stroke_gap if thinning_method == "separated" else None,
+            c1, c2, size, diff_blend, pre_bold, str(font_path) if font_path else "", tuple(shift),
+            enable_snap, snap_strength, normalize_warp_method(warp_method), centerline_threshold,
         )
-        if cache_key in self._slot_cache:
-            cached_val = self._slot_cache[cache_key]
-            if return_intermediates:
-                res_img, inter_dict = cached_val
-                return res_img.copy(), {k: v.copy() for k, v in inter_dict.items()}
-            return cached_val.copy()
+        cached = self._field_cache.get(cache_key)
+        if cached is not None:
+            return cached
 
         img1_orig = self.render_glyph_bitmap(c1, size=size, font_path=font_path)
         img2_orig = self.render_glyph_bitmap(c2, size=size, font_path=font_path)
@@ -199,11 +177,84 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         else:
             field_norm = np.zeros(img1.shape, dtype=np.uint8)
 
-        # 中間ステップ3: 調和平均距離場エネルギーマップ (uint8)
-        step3_field = field_norm.copy()
-
         thresh_val = int(255 * threshold_ratio)
         _, field_bin = cv2.threshold(field_norm, thresh_val, 255, cv2.THRESH_BINARY)
+
+        prepared = {
+            "step1": step1_overlay,
+            "step2": step2_overlay,
+            "step3": step3_overlay,
+            "step4": step4_overlay,
+            "step5": field_norm,
+            "region": field_bin,
+            "img1": img1,
+            "img2_rot": img2_rot,
+        }
+        self._field_cache[cache_key] = prepared
+        while len(self._field_cache) > FIELD_CACHE_SIZE:
+            self._field_cache.popitem(last=False)
+        return prepared
+
+    def generate_slot(
+        self,
+        c1: str,
+        c2: str,
+        size: int = 512,
+        stroke_thickness: int = 15,
+        diff_blend: float = 0.35,
+        pre_bold: int = 4,
+        font_path: Optional[Path] = None,
+        shift: tuple[int, int] = (0, 0),
+        brush_style: str = "calligraphic",
+        stroke_modulation: bool = True,
+        enable_snap: bool = True,
+        snap_strength: float = 0.75,
+        return_intermediates: bool = False,
+        warp_method: str = DEFAULT_WARP_METHOD,
+        centerline_threshold: Optional[float] = None,
+        speck_size: float = 0.0,
+        thinning_method: str = DEFAULT_THINNING_METHOD,
+        stroke_gap: float = DEFAULT_STROKE_GAP,
+    ) -> np.ndarray | tuple[np.ndarray, dict[str, np.ndarray]]:
+        """
+        1文字スロットにおける平均骨格線の抽出と単一ストローク再描画
+        - c1: 正位置の文字
+        - c2: 180度反転位置の文字
+        - stroke_thickness: 再描画するストロークの基準線幅 (px)
+        - diff_blend: 異文字ペア時に固有ストローク骨格を残す重み
+        - pre_bold: 事前太らせ量 (近接ストローク距離場の吸引力を強化)
+        - shift: 重心微小シフト (dx, dy)
+        - brush_style: 'calligraphic' (毛筆楕円ブラシ: 筆先角度135度) または 'uniform' (均一円形)
+        - stroke_modulation: 井上・高橋(2020)§5に基づくストローク太さ変調 (共通部強調・固有部細線化)
+        - enable_snap: 近接ストローク吸引・局所非剛体変形 (gaussian: 従来の平滑化方式 / tps: 薄板スプライン)
+        - return_intermediates: 中間ステップ画像（バイカラー、距離場、骨格線等）を辞書で返すか
+        - centerline_threshold: 中心線を取り出す領域の閾値 (距離場の最大値に対する比率)。
+          None なら同じ文字の組は CENTERLINE_THRESHOLD_SAME、違う文字の組は CENTERLINE_THRESHOLD_DIFF
+        - speck_size: 取り除く点の、中心線の長さの上限 (線幅に対する倍率)。0 なら取り除かない
+        - thinning_method: 細線化の方式 (morphological: 従来のモルフォロジー骨格 / zhang_suen: 線のつながりを保つ / separated: 交点で弱い線の端を離す)
+        - stroke_gap: separated 方式で、弱い線の端を離す長さ (線幅に対する倍率)
+        """
+        thinning_method = normalize_thinning_method(thinning_method)
+        cache_key = (
+            c1, c2, size, stroke_thickness, diff_blend, pre_bold,
+            str(font_path) if font_path else "", shift,
+            brush_style, stroke_modulation, enable_snap, snap_strength, return_intermediates,
+            normalize_warp_method(warp_method), centerline_threshold, speck_size, thinning_method,
+            stroke_gap if thinning_method == "separated" else None,
+        )
+        if cache_key in self._slot_cache:
+            cached_val = self._slot_cache[cache_key]
+            if return_intermediates:
+                res_img, inter_dict = cached_val
+                return res_img.copy(), {k: v.copy() for k, v in inter_dict.items()}
+            return cached_val.copy()
+
+        prepared = self._prepare_field(
+            c1, c2, size, diff_blend, pre_bold, font_path, shift,
+            enable_snap, snap_strength, warp_method, centerline_threshold,
+        )
+        img1, img2_rot = prepared["img1"], prepared["img2_rot"]
+        field_norm, field_bin = prepared["step5"], prepared["region"]
 
         # 4. 平均骨格（スケルトン中心線）を抽出
         skeleton = extract_centerline(
@@ -281,12 +332,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         if return_intermediates:
             step7_render = result.copy()
             intermediates = {
-                "step1": step1_overlay,
-                "step2": step2_overlay,
-                "step3": step3_overlay,
-                "step4": step4_overlay,
-                "step5": step3_field,
-                "region": field_bin,
+                **{key: prepared[key] for key in ("step1", "step2", "step3", "step4", "step5", "region")},
                 "step6": step4_skeleton,
                 "step7": step7_render,
             }
@@ -318,9 +364,13 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         thinning_method: str = DEFAULT_THINNING_METHOD,
         stroke_gap: float = DEFAULT_STROKE_GAP,
         cancel_event: Any = None,
+        include_steps: bool = True,
         **params,
     ) -> dict[str, Any]:
-        """単語全体の平均骨格アンビグラム画像を生成してBase64形式で返却"""
+        """
+        単語全体の平均骨格アンビグラム画像を生成してBase64形式で返却
+        - include_steps: False なら生成工程の画像を作らず、完成品だけを返す
+        """
         if cancel_event and cancel_event.is_set():
             return {"engine": "skeleton", "type": "png", "data": "", "cancelled": True, "details": {}}
 
@@ -442,7 +492,46 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         b64_str = base64.b64encode(buffer.getvalue()).decode("utf-8")
         data_uri = f"data:image/png;base64,{b64_str}"
 
-        # 中間ステップのフル画像結合とData URI生成
+        steps = (
+            self._build_steps(slot_intermediates, warp_method, thinning_method, speck_size) if include_steps else []
+        )
+
+        return {
+            "engine": "skeleton",
+            "type": "png",
+            "data": data_uri,
+            "steps": steps,
+            "details": {
+                "word": word,
+                "length": n,
+                "stroke_thickness": stroke_thickness,
+                "diff_blend": diff_blend,
+                "pre_bold": pre_bold,
+                "brush_style": brush_style,
+                "stroke_modulation": stroke_modulation,
+                "enable_snap": (snap_strength > 0.0),
+                "snap_strength": snap_strength,
+                "warp_method": warp_method,
+                "centerline_threshold": centerline_threshold,
+                "speck_size": speck_size,
+                "thinning_method": thinning_method,
+                "stroke_gap": stroke_gap if thinning_method == "separated" else None,
+                "selected_font_id": selected_fid,
+                "selected_font_name": selected_name,
+                "selected_style": selected_meta.get("style", "") if selected_meta else "",
+                "selected_offsets": selected_offsets,
+                "best_font_id": font_eval["best_font_id"],
+                "best_font_name": font_eval["best_font_name"],
+                "font_scores": font_eval["font_scores"],
+                "description": f"手法B: 骨格中心線平均化 (フォント: {selected_name})",
+            },
+        }
+
+    @staticmethod
+    def _build_steps(
+        slot_intermediates: list[dict[str, np.ndarray]], warp_method: str, thinning_method: str, speck_size: float
+    ) -> list[dict[str, Any]]:
+        """生成工程の画像を単語の幅につなぎ、説明を付けて返す"""
         step1_img = np.hstack([s["step1"] for s in slot_intermediates])
         step2_img = np.hstack([s["step2"] for s in slot_intermediates])
         step3_img = np.hstack([s["step3"] for s in slot_intermediates])
@@ -452,7 +541,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         step6_img = np.hstack([s["step6"] for s in slot_intermediates])
         step7_img = np.hstack([s["step7"] for s in slot_intermediates])
 
-        steps = [
+        return [
             {
                 "step": 1,
                 "title": "正反配置",
@@ -503,34 +592,3 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
                 "image": array_to_png_data_uri(step7_img, color_mode="black_on_white", add_padding=True),
             },
         ]
-
-        return {
-            "engine": "skeleton",
-            "type": "png",
-            "data": data_uri,
-            "steps": steps,
-            "details": {
-                "word": word,
-                "length": n,
-                "stroke_thickness": stroke_thickness,
-                "diff_blend": diff_blend,
-                "pre_bold": pre_bold,
-                "brush_style": brush_style,
-                "stroke_modulation": stroke_modulation,
-                "enable_snap": (snap_strength > 0.0),
-                "snap_strength": snap_strength,
-                "warp_method": warp_method,
-                "centerline_threshold": centerline_threshold,
-                "speck_size": speck_size,
-                "thinning_method": thinning_method,
-                "stroke_gap": stroke_gap if thinning_method == "separated" else None,
-                "selected_font_id": selected_fid,
-                "selected_font_name": selected_name,
-                "selected_style": selected_meta.get("style", "") if selected_meta else "",
-                "selected_offsets": selected_offsets,
-                "best_font_id": font_eval["best_font_id"],
-                "best_font_name": font_eval["best_font_name"],
-                "font_scores": font_eval["font_scores"],
-                "description": f"手法B: 骨格中心線平均化 (フォント: {selected_name})",
-            },
-        }

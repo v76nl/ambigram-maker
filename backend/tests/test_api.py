@@ -99,3 +99,15 @@ def test_generation_takes_priority_over_comparison():
     assert not generation.is_set()
     manager.start_generation()
     assert comparison.is_set()
+
+
+def test_word_search_waits_for_generation():
+    from cancellation import GenerationManager
+
+    manager = GenerationManager()
+    manager.wait_until_idle(timeout=0)
+    with manager.generating():
+        with manager.generating():
+            pass
+        assert not manager._idle.is_set()
+    assert manager._idle.is_set()

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { compareThinning } from "../services/api";
-import type { GenerateParams, ThinningMethod, ThinningVariant } from "../services/api";
+import type { EngineResult, GenerateParams, ThinningMethod, ThinningVariant } from "../services/api";
 import { speckSizeAfterSwitch } from "./useAmbigramParams";
 import type { AmbigramParams } from "./useAmbigramParams";
 
@@ -15,12 +15,14 @@ interface Options {
   params: AmbigramParams;
   /** 主の画像を生成中か。終わるまで待つ */
   isGenerating: boolean;
+  /** 上に大きく表示している完成品。同じ方式の枠は、比較の生成を待たずにこれを見せる */
+  mainResult: EngineResult | null;
 }
 
 type Images = Partial<Record<ThinningMethod, string>>;
 
 /** 細線化の3方式の完成品を用意する。選んでいる方式を切り替えただけでは作り直さない */
-export function useThinningCompare({ enabled, word, font, customOffsets, params, isGenerating }: Options) {
+export function useThinningCompare({ enabled, word, font, customOffsets, params, isGenerating, mainResult }: Options) {
   const [loaded, setLoaded] = useState<{ key: string; word: string; images: Images } | null>(null);
   const [failedKey, setFailedKey] = useState<string | null>(null);
 
@@ -79,9 +81,15 @@ export function useThinningCompare({ enabled, word, font, customOffsets, params,
     };
   }, [enabled, word, key, isGenerating, isCurrent, failed]);
 
+  // 別の単語の絵は見せない。同じ単語の設定変更中は、前の絵を残す
+  const images: Images = loaded?.word === word ? { ...loaded.images } : {};
+  const mainMethod = mainResult?.details?.thinning_method as ThinningMethod | undefined;
+  if (!isCurrent && !isGenerating && mainMethod && mainResult?.details?.word === word) {
+    images[mainMethod] = mainResult.data;
+  }
+
   return {
-    // 別の単語の絵は見せない。同じ単語の設定変更中は、前の絵を残す
-    images: loaded?.word === word ? loaded.images : {},
+    images,
     isLoading: enabled && !!word && !isCurrent && !failed,
     failed,
     retry: () => setFailedKey(null),
