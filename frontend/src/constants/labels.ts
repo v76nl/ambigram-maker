@@ -32,6 +32,11 @@ export const PARAM_LABELS = {
       45: "右下がりの線が太くなります。以前の作品と同じ結果になります",
     },
   },
+  strokeTaper: {
+    title: "画の両端を細く",
+    hint: { decrease: "画が痩せて見えるとき", increase: "筆の入りと抜きを出したいとき", note: "0%で細くしない" },
+    fragmentedHint: "「従来」の細線化では線が細切れになり、数珠のように見えます。「画を離す」か Zhang-Suen と組み合わせるのがおすすめです",
+  },
   strokeModulation: {
     title: "筆致の強弱",
   },

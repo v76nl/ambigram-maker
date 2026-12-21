@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 from .base import BaseAmbigramGenerator, array_to_png_data_uri, make_bicolor_overlay, remove_specks
 from .font_manager import font_manager
 from .snap_warper import DEFAULT_WARP_METHOD, WARP_STEP_TEXT, normalize_warp_method, snap_warper
+from .stroke_taper import draw_tapered_strokes
 from .thinning import (
     DEFAULT_THINNING_METHOD,
     THINNING_STEP_TEXT,
@@ -40,7 +41,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
     マルチフォント自動最適化 & 重心微小シフト補正に対応。
     """
     def __init__(self):
-        # スロット画像キャッシュ: (c1, c2, size, stroke_thickness, diff_blend, pre_bold, str(font_path), shift, brush_style, stroke_modulation, enable_snap, snap_strength, return_intermediates, warp_method, centerline_threshold, speck_size, thinning_method, stroke_gap, brush_angle) -> (result, intermediates)
+        # スロット画像キャッシュ: (c1, c2, size, stroke_thickness, diff_blend, pre_bold, str(font_path), shift, brush_style, stroke_modulation, enable_snap, snap_strength, return_intermediates, warp_method, centerline_threshold, speck_size, thinning_method, stroke_gap, brush_angle, stroke_taper) -> (result, intermediates)
         self._slot_cache: dict[tuple, Any] = {}
         # 細線化より前の工程 (配置、変形、距離場) の結果。線幅や細線化の方式だけを変えるときに使い回す
         self._field_cache: OrderedDict[tuple, dict[str, np.ndarray]] = OrderedDict()
@@ -221,6 +222,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         thinning_method: str = DEFAULT_THINNING_METHOD,
         stroke_gap: float = DEFAULT_STROKE_GAP,
         brush_angle: int = LEGACY_BRUSH_ANGLE,
+        stroke_taper: float = 0.0,
     ) -> np.ndarray | tuple[np.ndarray, dict[str, np.ndarray]]:
         """
         1文字スロットにおける平均骨格線の抽出と単一ストローク再描画
@@ -240,6 +242,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         - thinning_method: 細線化の方式 (morphological: 従来のモルフォロジー骨格 / zhang_suen: 線のつながりを保つ / separated: 交点で弱い線の端を離す)
         - stroke_gap: separated 方式で、弱い線の端を離す長さ (線幅に対する倍率)
         - brush_angle: 毛筆楕円ブラシの筆先の角度 (135: 右下がり / 45: 右上がり、以前の作品の向き)
+        - stroke_taper: 画の両端を細くする強さ (0〜1)。0 なら細くしない
         """
         thinning_method = normalize_thinning_method(thinning_method)
         cache_key = (
@@ -248,7 +251,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
             brush_style, stroke_modulation, enable_snap, snap_strength, return_intermediates,
             normalize_warp_method(warp_method), centerline_threshold, speck_size, thinning_method,
             stroke_gap if thinning_method == "separated" else None,
-            brush_angle if brush_style == "calligraphic" else None,
+            brush_angle if brush_style == "calligraphic" else None, stroke_taper,
         )
         if cache_key in self._slot_cache:
             cached_val = self._slot_cache[cache_key]
@@ -277,7 +280,16 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         base_radius = max(2, stroke_thickness // 2)
         canvas = np.zeros((size, size), dtype=np.uint8)
 
-        if stroke_modulation or brush_style == "calligraphic":
+        if stroke_taper > 0:
+            radius_map = np.full((size, size), float(base_radius))
+            if stroke_modulation:
+                dist_common = cv2.distanceTransform(cv2.bitwise_and(img1, img2_rot), cv2.DIST_L2, 5)
+                max_dc = dist_common.max()
+                radius_map *= 0.65 + 0.70 * (dist_common / max_dc if max_dc > 0 else 0.5)
+            stroked = draw_tapered_strokes(
+                skeleton, radius_map, stroke_thickness, stroke_taper, brush_style, brush_angle
+            )
+        elif stroke_modulation or brush_style == "calligraphic":
             # 共通部分（論理積）の距離場による共通度スコア算出
             common_overlap = cv2.bitwise_and(img1, img2_rot)
             dist_common = cv2.distanceTransform(common_overlap, cv2.DIST_L2, 5)
@@ -372,6 +384,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         thinning_method: str = DEFAULT_THINNING_METHOD,
         stroke_gap: float = DEFAULT_STROKE_GAP,
         brush_angle: int = LEGACY_BRUSH_ANGLE,
+        stroke_taper: float = 0.0,
         cancel_event: Any = None,
         include_steps: bool = True,
         **params,
@@ -461,6 +474,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
                 thinning_method=thinning_method,
                 stroke_gap=stroke_gap,
                 brush_angle=brush_angle,
+                stroke_taper=stroke_taper,
             )
             slots[i] = slot_img
             slot_intermediates[i] = inter
@@ -503,7 +517,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
         data_uri = f"data:image/png;base64,{b64_str}"
 
         steps = (
-            self._build_steps(slot_intermediates, warp_method, thinning_method, speck_size) if include_steps else []
+            self._build_steps(slot_intermediates, warp_method, thinning_method, speck_size, stroke_taper) if include_steps else []
         )
 
         return {
@@ -519,6 +533,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
                 "pre_bold": pre_bold,
                 "brush_style": brush_style,
                 "brush_angle": brush_angle if brush_style == "calligraphic" else None,
+                "stroke_taper": stroke_taper,
                 "stroke_modulation": stroke_modulation,
                 "enable_snap": (snap_strength > 0.0),
                 "snap_strength": snap_strength,
@@ -540,7 +555,8 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
 
     @staticmethod
     def _build_steps(
-        slot_intermediates: list[dict[str, np.ndarray]], warp_method: str, thinning_method: str, speck_size: float
+        slot_intermediates: list[dict[str, np.ndarray]], warp_method: str, thinning_method: str, speck_size: float,
+        stroke_taper: float,
     ) -> list[dict[str, Any]]:
         """生成工程の画像を単語の幅につなぎ、説明を付けて返す"""
         step1_img = np.hstack([s["step1"] for s in slot_intermediates])
@@ -599,6 +615,7 @@ class SkeletonAmbigramEngine(BaseAmbigramGenerator):
                 "step": 8,
                 "title": "筆文字変調再描画",
                 "description": "共通部の線幅変調・端点筆圧減衰を適用し、毛筆楕円ブラシで滑らかな輪郭を形成"
+                + ("。画の両端は細くする" if stroke_taper > 0 else "")
                 + ("。線幅に比べて短い、孤立した点は除去" if speck_size > 0 else ""),
                 "image": array_to_png_data_uri(step7_img, color_mode="black_on_white", add_padding=True),
             },

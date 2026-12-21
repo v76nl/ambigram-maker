@@ -27,6 +27,8 @@ interface EngineCompareProps {
   onPreBoldChange?: (val: number) => void;
   brushStyle?: "calligraphic" | "uniform";
   brushAngle?: BrushAngle;
+  strokeTaper?: number;
+  onStrokeTaperChange?: (value: number) => void;
   onBrushAngleChange?: (angle: BrushAngle) => void;
   onBrushStyleChange?: (val: "calligraphic" | "uniform") => void;
   strokeModulation?: boolean;
@@ -70,6 +72,8 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
   onPreBoldChange,
   brushStyle = "calligraphic",
   brushAngle = 135,
+  strokeTaper = 0,
+  onStrokeTaperChange,
   onBrushAngleChange,
   onBrushStyleChange,
   strokeModulation = true,
@@ -343,6 +347,29 @@ export const EngineCompare: React.FC<EngineCompareProps> = ({
                         ))}
                       </div>
                       <span className="swiss-slider-hint">{PARAM_LABELS.brushAngle.hint[brushAngle]}</span>
+                    </div>
+                  )}
+
+                  {onStrokeTaperChange && (
+                    <div className="swiss-slider-group">
+                      <div className="swiss-slider-header">
+                        <span>{PARAM_LABELS.strokeTaper.title}</span>
+                        <span className="swiss-slider-val">{strokeTaper > 0 ? `${Math.round(strokeTaper * 100)}%` : "なし"}</span>
+                      </div>
+                      <input
+                        type="range"
+                        className="swiss-slider"
+                        aria-label={PARAM_LABELS.strokeTaper.title}
+                        min="0"
+                        max="1"
+                        step="0.05"
+                        value={strokeTaper}
+                        onChange={(e) => onStrokeTaperChange(parseFloat(e.target.value))}
+                      />
+                      <SliderHint hint={PARAM_LABELS.strokeTaper.hint} />
+                      {strokeTaper > 0 && thinningMethod === "morphological" && (
+                        <span className="swiss-slider-hint">{PARAM_LABELS.strokeTaper.fragmentedHint}</span>
+                      )}
                     </div>
                   )}
 

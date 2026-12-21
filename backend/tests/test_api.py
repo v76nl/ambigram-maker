@@ -142,3 +142,14 @@ def test_word_search_waits_for_generation():
             pass
         assert not manager._idle.is_set()
     assert manager._idle.is_set()
+
+
+def test_api_generate_accepts_stroke_taper():
+    body = {"word": "長寿", "font": "zen_maru", "engine": "skeleton", "thinning_method": "separated"}
+    plain, zero, tapered = (
+        client.post("/api/generate", json={**body, **extra}).json()["results"]["skeleton"]
+        for extra in ({}, {"stroke_taper": 0}, {"stroke_taper": 0.7})
+    )
+    assert plain["data"] == zero["data"] != tapered["data"]
+    assert (plain["details"]["stroke_taper"], tapered["details"]["stroke_taper"]) == (0.0, 0.7)
+    assert client.post("/api/generate", json={**body, "stroke_taper": 1.5}).status_code == 422

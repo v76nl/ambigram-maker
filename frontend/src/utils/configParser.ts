@@ -12,6 +12,7 @@ export interface ParsedAmbigramConfig {
     preBold?: number;
     brushStyle?: "calligraphic" | "uniform";
     brushAngle?: BrushAngle;
+    strokeTaper?: number;
     strokeModulation?: boolean;
     speckSize?: number;
     enableSnap?: boolean;
@@ -98,6 +99,10 @@ export function parseAmbigramConfig(data: any): ParsedAmbigramConfig {
   const rawAngle = rawParams.brush_angle ?? rawParams.brushAngle;
   if (rawAngle === 135 || rawAngle === 45) {
     params.brushAngle = rawAngle;
+  }
+  const rawTaper = rawParams.stroke_taper ?? rawParams.strokeTaper;
+  if (rawTaper !== undefined && rawTaper !== null) {
+    params.strokeTaper = Number(rawTaper);
   }
   if (rawParams.stroke_modulation !== undefined || rawParams.strokeModulation !== undefined) {
     params.strokeModulation = Boolean(rawParams.stroke_modulation ?? rawParams.strokeModulation);

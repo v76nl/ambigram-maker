@@ -47,6 +47,12 @@ describe("parseAmbigramConfig", () => {
     expect(parseAmbigramConfig(exported({})).parameters.brushAngle).toBeUndefined();
   });
 
+  it("reads the stroke taper, including zero", () => {
+    expect(parseAmbigramConfig(exported({ stroke_taper: 0.7 })).parameters.strokeTaper).toBe(0.7);
+    expect(parseAmbigramConfig(exported({ stroke_taper: 0 })).parameters.strokeTaper).toBe(0);
+    expect(parseAmbigramConfig(exported({})).parameters.strokeTaper).toBeUndefined();
+  });
+
   it("ignores unknown warp methods", () => {
     const config = parseAmbigramConfig(exported({ warp_method: "unknown" }));
     expect(config.parameters.warpMethod).toBeUndefined();

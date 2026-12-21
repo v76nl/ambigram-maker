@@ -80,6 +80,8 @@ class GenerateRequest(BaseModel):
     brush_style: Optional[str] = "calligraphic"  # "calligraphic" (毛筆楕円ブラシ) または "uniform" (均一円形)
     # 毛筆楕円ブラシの筆先の角度。135: 右下がり、45: 右上がり。未指定は互換性のため 45
     brush_angle: Optional[Literal[BRUSH_ANGLES]] = None
+    # 画の両端を細くする強さ。未指定は 0 (細くしない)
+    stroke_taper: Optional[float] = Field(default=None, ge=0.0, le=1.0)
     stroke_modulation: Optional[bool] = True  # 井上・高橋(2020)§5に基づくストローク太さ変調
     # 取り除く点の、中心線の長さの上限 (線幅に対する倍率)。未指定は互換性のため 0 (取り除かない)
     speck_size: Optional[float] = Field(default=None, ge=0.0, le=5.0)
@@ -297,6 +299,7 @@ def _generate_skeleton(
         font_id=req.font or "auto",
         brush_style=req.brush_style or "calligraphic",
         brush_angle=req.brush_angle or LEGACY_BRUSH_ANGLE,
+        stroke_taper=req.stroke_taper or 0.0,
         stroke_modulation=req.stroke_modulation if req.stroke_modulation is not None else True,
         speck_size=req.speck_size or 0.0,
         thinning_method=normalize_thinning_method(req.thinning_method),

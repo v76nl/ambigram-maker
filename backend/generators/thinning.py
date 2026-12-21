@@ -113,7 +113,7 @@ def zhang_suen_thinning(binary_img: np.ndarray, history: Optional[list] = None) 
 _BLOCK3 = np.ones((3, 3), np.uint8)
 
 
-def _split_at_junctions(skel: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict[int, set[int]]]:
+def split_at_junctions(skel: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict[int, set[int]]]:
     """
     中心線を交点で区切る
     返り値: (区間の番号, 区間ごとの画素数, 交点の番号, 交点ごとに接する区間の番号)
@@ -144,7 +144,7 @@ def _count_neighbors(line: np.ndarray) -> np.ndarray:
 
 def _remove_spurs(skel: np.ndarray, max_length: float) -> np.ndarray:
     """交点から出て先が行き止まりの短い線を除く。線そのものが消えないよう、交点ごとに2本は残す"""
-    segments, sizes, _, touching = _split_at_junctions(skel)
+    segments, sizes, _, touching = split_at_junctions(skel)
     ends = set(np.unique(segments[(skel > 0) & (_count_neighbors((skel > 0).astype(np.uint8)) <= 1)]).tolist())
     degree: dict[int, int] = {}
     for connected in touching.values():
@@ -171,7 +171,7 @@ def separate_strokes(skel: np.ndarray, field: np.ndarray, gap: float, symmetric:
     """
     if gap <= 0:
         return skel
-    segments, sizes, junctions, touching = _split_at_junctions(skel)
+    segments, sizes, junctions, touching = split_at_junctions(skel)
     strength = {i: float(np.median(field[segments == i])) for i in range(1, len(sizes))}
     cut = np.zeros(skel.shape, dtype=bool)
     for junction_id, connected in touching.items():

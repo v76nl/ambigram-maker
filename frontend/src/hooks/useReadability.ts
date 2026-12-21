@@ -38,6 +38,7 @@ export function useReadability({ engine, word, font, customOffsets, params, isGe
           strokeThickness: params.strokeThickness,
           brushStyle: params.brushStyle,
           brushAngle: params.brushAngle,
+          strokeTaper: params.strokeTaper,
           strokeModulation: params.strokeModulation,
           speckSize: params.speckSize,
           thinningMethod: params.thinningMethod,
