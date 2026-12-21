@@ -25,6 +25,7 @@ sys.path.insert(0, str(repo / "backend"))
 from generators.base import remove_specks  # noqa: E402
 from generators.font_manager import font_manager  # noqa: E402
 from generators.skeleton_engine import (  # noqa: E402
+    LEGACY_BRUSH_ANGLE,
     CENTERLINE_THRESHOLD_DIFF,
     CENTERLINE_THRESHOLD_SAME,
     SkeletonAmbigramEngine,
@@ -52,6 +53,7 @@ STROKE = sp["stroke_thickness"]
 DIFF_BLEND = sp["diff_blend"]
 PRE_BOLD = sp["pre_bold"]
 BRUSH_STYLE = sp["brush_style"]
+BRUSH_ANGLE = sp.get("brush_angle") or LEGACY_BRUSH_ANGLE
 SNAP = sp.get("snap_strength", 0.75) if sp.get("enable_snap", True) else 0.0
 SPECK_SIZE = sp.get("speck_size", 0.0)
 THINNING_METHOD = normalize_thinning_method(sp.get("thinning_method"))
@@ -160,7 +162,7 @@ class Slot:
                 ax = (max(3, int(round(r * 1.5))), max(2, int(round(r * 0.65))))
             else:
                 ax = (max(1, int(round(r * 1.5 * t))), max(1, int(round(r * 0.65 * t))))
-            cv2.ellipse(canvas, (int(x), int(y)), ax, -45, 0, 360, 255, -1)
+            cv2.ellipse(canvas, (int(x), int(y)), ax, -BRUSH_ANGLE, 0, 360, 255, -1)
         _, res = cv2.threshold(cv2.GaussianBlur(canvas, (5, 5), 0), 110, 255, cv2.THRESH_BINARY)
         if t < 1:
             res = np.maximum(res, self.skel)
@@ -483,7 +485,7 @@ proc.wait()
 # 検算: 最後の絵がエンジンの出力と一致するか
 res = engine.generate(
     WORD, font_id=FONT_ID, custom_offsets=[list(o) for o in OFFSETS], stroke_thickness=STROKE,
-    diff_blend=DIFF_BLEND, pre_bold=PRE_BOLD, brush_style=BRUSH_STYLE,
+    diff_blend=DIFF_BLEND, pre_bold=PRE_BOLD, brush_style=BRUSH_STYLE, brush_angle=BRUSH_ANGLE,
     stroke_modulation=sp["stroke_modulation"], snap_strength=SNAP, warp_method="tps", centerline_threshold=None,
     speck_size=SPECK_SIZE, thinning_method=THINNING_METHOD, stroke_gap=STROKE_GAP,
 )
